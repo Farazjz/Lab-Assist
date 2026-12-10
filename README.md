@@ -14,11 +14,13 @@ and you control everything with your voice.
 - **Guided run** — each step announces itself with text-to-speech, shows a
   giant countdown, and rings the alarm when time is up, then automatically
   moves to the next step.
-- **Voice control (always listening during a run)** —
+- **Voice control (always listening during a run)** — say the command on its
+  own; it is matched as a whole phrase, never as a keyword inside a longer
+  sentence, so ordinary bench conversation cannot trigger it.
   | Say | Effect |
   |---|---|
   | “next” / “skip” / “go on” | jump to the next step immediately |
-  | “pause” / “wait” / “hold on” | freeze the countdown (silences the alarm) |
+  | “pause” / “hold on” / “wait a second” | freeze the countdown (silences the alarm) |
   | “resume” / “continue” / “unpause” | continue the countdown |
   | “repeat” / “say again” | re-read the current step and time left |
   | “time left” / “how long” | speak the remaining time |
@@ -65,8 +67,8 @@ every `v*` tag push or manual dispatch and attaches it to a GitHub Release.
 Just push a tag:
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.1.1
+git push origin v1.1.1
 ```
 
 ## Install on your phone
@@ -87,11 +89,24 @@ required (minSdk 26).
 
 - Speech recognition uses the built-in Android recognizer (Google app). On
   devices without it the app shows a clear error instead of failing silently.
-- **Echo guard** — after every spoken announcement the app ignores the
-  microphone for ~2.5 s while the recognizer returns its final result for the
-  announcement. This prevents the app's own voice from ever pausing, resuming
-  or stopping the run by itself; if you speak immediately after an
-  announcement, say the command again once the announcement has fully ended.
+- **Commands are strict on purpose.** The whole utterance must be a command
+  phrase (optionally with a polite filler, e.g. “okay pause”, “pause please”).
+  Sentences that merely contain the word — “... then continue with the next
+  step ...” — are ignored. This is what stops a paused run from resuming or
+  steps from skipping because of background talk, with or without TTS.
+- **Microphone sessions restart regularly.** The stock recognizer ends every
+  listening session after a few seconds of silence and the app starts a new
+  one, so a periodic listening tone or mic indicator is normal. Restarts are
+  paced (600-900 ms, longer when the recognizer is busy) and identical results
+  within 800 ms are discarded as replays.
+- **Echo guard** — while an announcement is speaking and for a short grace
+  period after the speech engine finishes it, voice commands are ignored. This
+  prevents the app's own voice from ever pausing, resuming or stopping the run
+  by itself; if you speak immediately after an announcement, say the command
+  again once the announcement has fully ended.
+- **Stop confirmation** times out after 12 s, so a pending “stop” never blocks
+  the run; with TTS disabled the on-screen chip shows when confirmation is
+  expected.
 - If the microphone engine ever stalls, tap the red listening banner to restart
   it, or use the ⋮ menu.
 - This app is an organizational timer — it does not validate lab safety or
@@ -103,7 +118,7 @@ Kotlin, Jetpack Compose (Material 3), AndroidViewModel, SpeechRecognizer,
 TextToSpeech, MediaPlayer alarm, org.json persistence — no third-party
 dependencies beyond AndroidX, so builds stay fast and reproducible.
 
-Package: `com.farazjz.labassist` · version 1.1.0 · minSdk 26 / targetSdk 34.
+Package: `com.farazjz.labassist` · version 1.1.1 · minSdk 26 / targetSdk 34.
 
 ## Development rules
 

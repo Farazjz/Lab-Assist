@@ -15,6 +15,7 @@ import com.farazjz.labassist.data.Protocol
 import com.farazjz.labassist.data.ProtocolRepository
 import com.farazjz.labassist.data.SettingsStore
 import com.farazjz.labassist.speech.TtsEngine
+import com.farazjz.labassist.voice.CommandParser
 import com.farazjz.labassist.voice.VoiceCommand
 import com.farazjz.labassist.voice.VoiceEngine
 import kotlinx.coroutines.Job
@@ -25,7 +26,10 @@ import kotlinx.coroutines.launch
 enum class RunPhase { IDLE, RUNNING, PAUSED, FINISHED, STOPPED }
 
 /** Grace period covering the recognizer's final result for an announcement. */
-private const val TTS_ECHO_GUARD_MS = 2_500L
+private const val TTS_ECHO_GUARD_MS = 1_200L
+
+/** Extra guard armed when the speech engine actually finishes an utterance. */
+private const val TTS_TAIL_GUARD_MS = 1_800L
 
 /**
  * State machine for a guided protocol run: per-step countdown, alarm ring,
@@ -68,6 +72,8 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private var advanceOnResume = false
     private var endAt = 0L
     private val callouts = mutableSetOf<Long>()
+    private var confirmJob: Job? = null
+    private var lastCommandAt = 0L
 
     /**
      * Echo guard: the recognizer keeps listening while the app speaks, and its
@@ -106,12 +112,17 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         protocol = p
         SettingsStore.init(getApplication())
         if (SettingsStore.ttsEnabled.value) {
-            tts = TtsEngine(getApplication())
+            tts = TtsEngine(getApplication()) {
+                // The recognizer delivers its final result for an announcement a
+                // moment after the engine reports completion; re-arm the gate
+                // until the app is really silent.
+                ttsGateUntil = System.currentTimeMillis() + TTS_TAIL_GUARD_MS
+            }
         }
         voice = VoiceEngine(
             getApplication(),
             viewModelScope,
-            onCommand = { cmd, text -> onCommand(cmd, text) },
+            onUtterance = { text -> handleUtterance(text) },
             onHeard = { heardText = it },
             onListeningChange = { listening = it },
             onErrorMsg = { micError = it }
@@ -124,6 +135,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private fun beginStep(i: Int) {
         val p = protocol ?: return
         stopAlarm()
+        clearConfirm()
         if (i >= p.steps.size) {
             finishAll()
             return
@@ -199,6 +211,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pause() {
         if (phase != RunPhase.RUNNING) return
+        clearConfirm()
         if (alarmRinging || pendingAdvance) advanceOnResume = true
         pendingAdvance = false
         stopAlarm()
@@ -212,6 +225,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resume() {
         if (phase != RunPhase.PAUSED) return
+        clearConfirm()
         if (advanceOnResume) {
             advanceOnResume = false
             beginStep(stepIndex + 1)
@@ -235,13 +249,29 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         if (phase == RunPhase.IDLE || phase == RunPhase.FINISHED || phase == RunPhase.STOPPED) return
         confirmingStop = true
         announce("Stopping the protocol. Say confirm or cancel.", flush = true)
+        // The confirmation must not linger forever (especially with TTS off,
+        // where the request is silent): fall back to the run after a while.
+        confirmJob?.cancel()
+        confirmJob = viewModelScope.launch {
+            delay(12_000)
+            if (confirmingStop) {
+                clearConfirm()
+                announce("Stop cancelled.", flush = true)
+            }
+        }
+    }
+
+    private fun clearConfirm() {
+        confirmingStop = false
+        confirmJob?.cancel()
+        confirmJob = null
     }
 
     private fun doStop() {
+        clearConfirm()
         stopAlarm()
         ticker?.cancel()
         phase = RunPhase.STOPPED
-        confirmingStop = false
         voice?.stop()
         listening = false
         val title = protocol?.steps?.getOrNull(stepIndex)?.title ?: ""
@@ -249,6 +279,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun finishAll() {
+        clearConfirm()
         stopAlarm()
         ticker?.cancel()
         phase = RunPhase.FINISHED
@@ -263,7 +294,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
             voice = VoiceEngine(
                 getApplication(),
                 viewModelScope,
-                onCommand = { cmd, text -> onCommand(cmd, text) },
+                onUtterance = { text -> handleUtterance(text) },
                 onHeard = { heardText = it },
                 onListeningChange = { listening = it },
                 onErrorMsg = { micError = it }
@@ -272,20 +303,29 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         voice?.restart()
     }
 
-    private fun onCommand(cmd: VoiceCommand, text: String) {
+    /**
+     * Every final recognition result arrives here. Parsing is strict (whole
+     * phrase), and the current confirmation state decides which vocabulary is
+     * accepted — previously the recognizer was never told that a stop was being
+     * confirmed, so "confirm"/"cancel" could never work by voice.
+     */
+    private fun handleUtterance(text: String) {
         // Ignore anything heard while the app itself is talking (mic echo) and
-        // for a short grace period afterwards, when the recognizer delivers
-        // the final result for the announcement.
+        // for the echo-guard window after each announcement.
         if (tts?.isSpeaking == true) return
         if (System.currentTimeMillis() < ttsGateUntil) return
+        val cmd = CommandParser.parse(text, confirmingStop)
+        if (cmd == VoiceCommand.UNKNOWN) return
+        // Burst guard: a replayed or immediately repeated result must not fire
+        // a second command.
+        val now = System.currentTimeMillis()
+        if (now - lastCommandAt < 600) return
+        lastCommandAt = now
         if (confirmingStop) {
             when (cmd) {
-                VoiceCommand.CONFIRM -> {
-                    confirmingStop = false
-                    doStop()
-                }
+                VoiceCommand.CONFIRM -> doStop()
                 VoiceCommand.CANCEL -> {
-                    confirmingStop = false
+                    clearConfirm()
                     announce("Cancelled.", flush = true)
                 }
                 else -> {}
@@ -370,6 +410,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         ticker?.cancel()
+        confirmJob?.cancel()
         stopAlarm()
         voice?.stop()
         tts?.shutdown()
@@ -377,6 +418,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reset() {
         ticker?.cancel()
+        clearConfirm()
         stopAlarm()
         voice?.stop()
         voice = null
@@ -392,11 +434,11 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         heardText = ""
         listening = false
         micError = null
-        confirmingStop = false
         pendingAdvance = false
         advanceOnResume = false
         endAt = 0
         ttsGateUntil = 0
+        lastCommandAt = 0
         callouts.clear()
     }
 }

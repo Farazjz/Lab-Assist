@@ -5,6 +5,40 @@ The format follows Keep a Changelog; the project uses Semantic Versioning.
 
 ## Unreleased
 
+## 1.1.1
+
+### Fixed
+
+- Voice commands no longer trigger from ordinary conversation. A command is
+  accepted only when the whole utterance equals a known phrase (optionally
+  wrapped in polite fillers such as "okay pause" or "pause please"). The
+  previous keyword matching let sentences like "... then continue with the next
+  step ..." fire RESUME/NEXT/STOP on their own — the cause of runs resuming
+  after a pause and of phantom stop/next/skip commands, even with TTS
+  disabled.
+- Microphone restart churn: restarts after each recognition session were spaced
+  120-250 ms apart, which produced `ERROR_RECOGNIZER_BUSY` loops, a constantly
+  restarting microphone and re-delivered stale final results. Restarts are now
+  spaced (600 ms after a result, 900 ms after a quiet timeout, 2 s when the
+  recognizer reports busy), only one restart is ever scheduled, and identical
+  final results within 800 ms are treated as a replay and ignored.
+- Stop confirmation never worked by voice: the recognizer was never told that a
+  stop was being confirmed, so "confirm"/"cancel" parsed as nothing. The app
+  now parses the confirmation vocabulary in that mode, accepts a repeated
+  "stop" as confirmation, and cancels the pending confirmation after 12 s.
+- Announcement echo guard now stays armed until the speech engine actually
+  finishes (utterance-completion callback) instead of a fixed 2.5 s window
+  that could expire while a long step description was still being read.
+- Commands are rate-limited to one per 600 ms so a replayed result cannot fire
+  the same command twice.
+
+### Changed
+
+- Single risky words are no longer commands: "wait", "hold", "again",
+  "forward", "advance", "ok", "yes" and "no" are ignored in normal operation.
+  Say "pause", "hold on", "repeat", "next"/"skip" instead; confirmation words
+  ("yes", "ok", "no") apply only while a stop confirmation is pending.
+
 ## 1.1.0
 
 ### Fixed

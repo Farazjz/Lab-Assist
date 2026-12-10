@@ -7,20 +7,28 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Wraps SpeechRecognizer for always-listening, continuous recognition.
- * Recognition sessions time out on their own, so errors are handled by
- * restarting the listener until [stop] is called. All callbacks must run on
- * the main thread (SpeechRecognizer requirement), so the scope passed in
- * should be a Main-dispatcher scope such as viewModelScope.
+ * Recognition sessions end on their own (quiet microphone, error, result), so
+ * the listener is restarted until [stop] is called. All callbacks run on the
+ * main thread (SpeechRecognizer requirement), so the scope passed in should be
+ * a Main-dispatcher scope such as viewModelScope.
+ *
+ * Session churn is deliberately slow and de-duplicated: a quiet room ends a
+ * session every few seconds, and the old 120-250 ms restart cadence produced
+ * `ERROR_RECOGNIZER_BUSY` loops, a constantly restarting microphone and
+ * re-delivered stale final results. Restart gaps are now spaced out, only one
+ * restart is ever scheduled, and a final result identical to the previous one
+ * within a short window is treated as a replay and ignored.
  */
 class VoiceEngine(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val onCommand: (VoiceCommand, String) -> Unit,
+    private val onUtterance: (String) -> Unit,
     private val onHeard: (String) -> Unit,
     private val onListeningChange: (Boolean) -> Unit,
     private val onErrorMsg: (String) -> Unit
@@ -29,13 +37,22 @@ class VoiceEngine(
         private set
 
     private var recognizer: SpeechRecognizer? = null
-    private var restarts = 0
+    private var hardFailures = 0
+    private var restartJob: Job? = null
+    private var listeningNotified = false
+    private var lastText: String? = null
+    private var lastTextAt = 0L
     private val isAvailable = SpeechRecognizer.isRecognitionAvailable(context)
 
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
-            restarts = 0
-            onListeningChange(true)
+            hardFailures = 0
+            // Only notify on the first session so the banner does not flicker
+            // each time a recognition session restarts.
+            if (!listeningNotified) {
+                listeningNotified = true
+                onListeningChange(true)
+            }
         }
 
         override fun onBeginningOfSpeech() {}
@@ -52,18 +69,14 @@ class VoiceEngine(
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                     onErrorMsg("Microphone permission missing")
                     stop()
-                    return
                 }
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
-                    scope.launch { delay(1200); startInternal() }
-                }
-                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                    // Nobody spoke; simply listen again.
-                    scope.launch { delay(250); startInternal() }
-                }
-                else -> {
-                    scope.launch { delay(600); startInternal() }
-                }
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                    // Quiet microphone: the session simply ended, listen again.
+                    scheduleRestart(900)
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                    if (registerHardFailure()) scheduleRestart(2_000)
+                else ->
+                    if (registerHardFailure()) scheduleRestart(1_200)
             }
         }
 
@@ -72,14 +85,12 @@ class VoiceEngine(
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
                 .orEmpty()
-            if (text.isNotBlank()) {
+                .trim()
+            if (text.isNotEmpty() && active && consumeIfFresh(text)) {
                 onHeard(text)
-                val cmd = CommandParser.parse(text)
-                if (cmd != VoiceCommand.UNKNOWN) onCommand(cmd, text)
+                onUtterance(text)
             }
-            if (active) {
-                scope.launch { delay(120); startInternal() }
-            }
+            if (active) scheduleRestart(600)
         }
 
         override fun onPartialResults(partialResults: Bundle?) {}
@@ -94,7 +105,10 @@ class VoiceEngine(
         }
         if (active) return
         active = true
-        restarts = 0
+        hardFailures = 0
+        listeningNotified = false
+        lastText = null
+        lastTextAt = 0L
         try {
             recognizer = SpeechRecognizer.createSpeechRecognizer(context)
         } catch (e: Exception) {
@@ -118,13 +132,37 @@ class VoiceEngine(
         try {
             r.startListening(intent)
         } catch (_: Exception) {
-            restarts++
-            if (restarts > 5) {
-                onErrorMsg("Microphone stopped responding")
-                stop()
-            } else {
-                scope.launch { delay(1000); startInternal() }
-            }
+            if (registerHardFailure()) scheduleRestart(1_000)
+        }
+    }
+
+    /** True if the result is a fast repeat of the previous one (a replay). */
+    private fun consumeIfFresh(text: String): Boolean {
+        val now = System.currentTimeMillis()
+        val replay = text == lastText && now - lastTextAt < 800
+        lastText = text
+        lastTextAt = now
+        return !replay
+    }
+
+    /** Counts a hard failure; returns false once the engine gives up. */
+    private fun registerHardFailure(): Boolean {
+        hardFailures++
+        if (hardFailures >= 6) {
+            onErrorMsg("Microphone keeps stopping — tap the banner to retry")
+            stop()
+            return false
+        }
+        return true
+    }
+
+    /** One scheduled restart at a time; a newer call supersedes older ones. */
+    private fun scheduleRestart(delayMs: Long) {
+        if (!active) return
+        restartJob?.cancel()
+        restartJob = scope.launch {
+            delay(delayMs)
+            if (active) startInternal()
         }
     }
 
@@ -139,7 +177,12 @@ class VoiceEngine(
 
     fun stop() {
         active = false
-        onListeningChange(false)
+        restartJob?.cancel()
+        restartJob = null
+        if (listeningNotified) {
+            listeningNotified = false
+            onListeningChange(false)
+        }
         try {
             recognizer?.stopListening()
             recognizer?.destroy()
