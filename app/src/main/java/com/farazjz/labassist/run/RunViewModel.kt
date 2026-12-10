@@ -13,6 +13,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.farazjz.labassist.data.Protocol
 import com.farazjz.labassist.data.ProtocolRepository
+import com.farazjz.labassist.data.SettingsStore
 import com.farazjz.labassist.speech.TtsEngine
 import com.farazjz.labassist.voice.VoiceCommand
 import com.farazjz.labassist.voice.VoiceEngine
@@ -22,6 +23,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class RunPhase { IDLE, RUNNING, PAUSED, FINISHED, STOPPED }
+
+/** Grace period covering the recognizer's final result for an announcement. */
+private const val TTS_ECHO_GUARD_MS = 2_500L
 
 /**
  * State machine for a guided protocol run: per-step countdown, alarm ring,
@@ -65,6 +69,16 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private var endAt = 0L
     private val callouts = mutableSetOf<Long>()
 
+    /**
+     * Echo guard: the recognizer keeps listening while the app speaks, and its
+     * final result for the announcement arrives a moment AFTER the TTS engine
+     * reports it is finished. Without a guard, an announcement containing a
+     * command word (e.g. "Paused. Say resume ...") would trigger itself and
+     * the run would resume/pause on its own. Every announcement arms this gate;
+     * voice commands are ignored until it expires.
+     */
+    private var ttsGateUntil = 0L
+
     // Spoken with the word "remaining" (not "left") so the announcement can
     // never re-trigger the TIME command through mic echo.
     private val calloutList = listOf(
@@ -78,12 +92,22 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         repo = r
     }
 
+    /** Central speaker: honours the TTS setting and arms the echo gate. */
+    private fun announce(text: String, flush: Boolean = true) {
+        if (!SettingsStore.ttsEnabled.value) return
+        tts?.speak(text, flush)
+        ttsGateUntil = System.currentTimeMillis() + TTS_ECHO_GUARD_MS
+    }
+
     fun start(protocolId: String) {
         if (phase != RunPhase.IDLE) return
         val p = repo.byId(protocolId) ?: return
         if (p.steps.isEmpty()) return
         protocol = p
-        tts = TtsEngine(getApplication())
+        SettingsStore.init(getApplication())
+        if (SettingsStore.ttsEnabled.value) {
+            tts = TtsEngine(getApplication())
+        }
         voice = VoiceEngine(
             getApplication(),
             viewModelScope,
@@ -93,7 +117,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
             onErrorMsg = { micError = it }
         )
         voice?.start()
-        tts?.speak("Starting ${p.name}.", flush = true)
+        announce("Starting ${p.name}.", flush = true)
         beginStep(0)
     }
 
@@ -120,7 +144,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         val parts = mutableListOf("Step ${i + 1} of ${p.steps.size}: ${s.title}.")
         if (s.detail.isNotBlank()) parts.add(s.detail.trim())
         parts.add("Duration: ${spokenRemaining(s.seconds * 1000L)}.")
-        tts?.speak(parts.joinToString(" "), flush = false)
+        announce(parts.joinToString(" "), flush = false)
     }
 
     private fun startTicker() {
@@ -143,7 +167,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         for ((threshold, msg) in calloutList) {
             if (rem <= threshold && threshold !in callouts && stepTotalMs >= threshold * 2) {
                 callouts.add(threshold)
-                tts?.speak(msg, flush = false)
+                announce(msg, flush = false)
             }
         }
     }
@@ -153,7 +177,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         val cur = p.steps.getOrNull(stepIndex) ?: return
         alarmRinging = true
         playAlarm()
-        tts?.speak("Time. ${cur.title} complete.", flush = true)
+        announce("Time. ${cur.title} complete.", flush = true)
         if (stepIndex + 1 < p.steps.size) {
             pendingAdvance = true
             viewModelScope.launch {
@@ -181,7 +205,9 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         remainingMs = (endAt - System.currentTimeMillis()).coerceAtLeast(0)
         phase = RunPhase.PAUSED
         ticker?.cancel()
-        tts?.speak("Paused. Say resume when you are ready.", flush = true)
+        // No command words in this sentence: even without the echo guard the
+        // app's own voice must never be able to resume the timer.
+        announce("Paused. The timer is frozen.", flush = true)
     }
 
     fun resume() {
@@ -194,7 +220,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         endAt = System.currentTimeMillis() + remainingMs
         phase = RunPhase.RUNNING
         startTicker()
-        tts?.speak("Resuming. ${spokenRemaining(remainingMs)} left.", flush = true)
+        announce("Resuming. ${spokenRemaining(remainingMs)} remaining.", flush = true)
     }
 
     fun next() {
@@ -208,7 +234,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     fun requestStop() {
         if (phase == RunPhase.IDLE || phase == RunPhase.FINISHED || phase == RunPhase.STOPPED) return
         confirmingStop = true
-        tts?.speak("Stopping the protocol. Say confirm to stop, or cancel to continue.", flush = true)
+        announce("Stopping the protocol. Say confirm or cancel.", flush = true)
     }
 
     private fun doStop() {
@@ -219,7 +245,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         voice?.stop()
         listening = false
         val title = protocol?.steps?.getOrNull(stepIndex)?.title ?: ""
-        tts?.speak("Protocol stopped at step ${stepIndex + 1}: $title.", flush = true)
+        announce("Protocol stopped at step ${stepIndex + 1}: $title.", flush = true)
     }
 
     private fun finishAll() {
@@ -228,7 +254,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         phase = RunPhase.FINISHED
         voice?.stop()
         listening = false
-        tts?.speak("Protocol complete. All ${protocol?.steps?.size ?: 0} steps done. Great work.", flush = true)
+        announce("Protocol complete. All ${protocol?.steps?.size ?: 0} steps done. Great work.", flush = true)
     }
 
     fun restartMic() {
@@ -247,8 +273,11 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun onCommand(cmd: VoiceCommand, text: String) {
-        // Ignore anything heard while the app itself is talking (mic echo).
+        // Ignore anything heard while the app itself is talking (mic echo) and
+        // for a short grace period afterwards, when the recognizer delivers
+        // the final result for the announcement.
         if (tts?.isSpeaking == true) return
+        if (System.currentTimeMillis() < ttsGateUntil) return
         if (confirmingStop) {
             when (cmd) {
                 VoiceCommand.CONFIRM -> {
@@ -257,7 +286,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 VoiceCommand.CANCEL -> {
                     confirmingStop = false
-                    tts?.speak("Cancelled.", flush = true)
+                    announce("Cancelled.", flush = true)
                 }
                 else -> {}
             }
@@ -281,15 +310,15 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         val parts = mutableListOf("Step ${stepIndex + 1} of ${p.steps.size}: ${s.title}.")
         if (s.detail.isNotBlank()) parts.add(s.detail.trim())
         if (phase == RunPhase.RUNNING || phase == RunPhase.PAUSED) {
-            parts.add("${spokenRemaining(rem.coerceAtLeast(0))} left.")
+            parts.add("${spokenRemaining(rem.coerceAtLeast(0))} remaining.")
         }
-        tts?.speak(parts.joinToString(" "), flush = true)
+        announce(parts.joinToString(" "), flush = true)
     }
 
     private fun announceTime() {
         if (phase != RunPhase.RUNNING && phase != RunPhase.PAUSED) return
         val rem = if (phase == RunPhase.PAUSED) remainingMs else endAt - System.currentTimeMillis()
-        tts?.speak("You have ${spokenRemaining(rem.coerceAtLeast(0))} left.", flush = true)
+        announce("You have ${spokenRemaining(rem.coerceAtLeast(0))} remaining.", flush = true)
     }
 
     private fun playAlarm() {
@@ -367,6 +396,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         pendingAdvance = false
         advanceOnResume = false
         endAt = 0
+        ttsGateUntil = 0
         callouts.clear()
     }
 }
