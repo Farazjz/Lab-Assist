@@ -10,17 +10,14 @@ Voice-controlled lab protocol timer — post-v1.0.0 bug fix and settings work
 - v1.0.0 (tag `v1.0.0`, commit `1f09f73`): protocol library, always-listening
   voice commands, per-step timers with alarm, TTS announcements, time callouts,
   keep-awake, JSON backup/restore, THP-1 sample protocol, CI release workflow.
-- Fixed pause self-resume bug (TTS echo guard + announcement rephrasing).
-- Added Settings dialog: TTS toggle, dark/light theme toggle (persisted via
-  `SettingsStore`, applied app-wide with status-bar sync).
-- New adaptive launcher icon (teal gradient, flask + waveform, monochrome
-  variant for Android 13 themed icons).
-- Version bumped to 1.1.0 (versionCode 2); docs updated (README, CHANGELOG,
-  AGENTS.md added to repo root).
+- v1.1.0 (tag `v1.1.0`, commit `bb0889e`, release published via CI):
+  pause self-resume fix (TTS echo guard), Settings dialog with persisted TTS
+  and dark/light theme toggles, new teal adaptive icon with monochrome layer,
+  versionCode 2, docs added (AGENTS.md, CHANGELOG.md, PROGRESS.md, README).
 
 ## In progress
 
-- Nothing pending; awaiting verification build and v1.1.0 release.
+- Nothing; v1.1.0 is shipped and published.
 
 ## Blocked
 
