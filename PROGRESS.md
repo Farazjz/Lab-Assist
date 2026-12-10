@@ -2,8 +2,8 @@
 
 ## Current goal
 
-Voice-controlled lab protocol timer — post-v1.0.0 bug fix and settings work
-(release v1.1.0).
+Voice-controlled lab protocol timer — v1.1.1 voice-command reliability fix
+(released).
 
 ## Done
 
@@ -14,10 +14,16 @@ Voice-controlled lab protocol timer — post-v1.0.0 bug fix and settings work
   pause self-resume fix (TTS echo guard), Settings dialog with persisted TTS
   and dark/light theme toggles, new teal adaptive icon with monochrome layer,
   versionCode 2, docs added (AGENTS.md, CHANGELOG.md, PROGRESS.md, README).
+- v1.1.1 (tag `v1.1.1`, commit `9d2add3`, release published via CI):
+  strict whole-phrase voice matching (kills phantom resume/next/stop from
+  background speech, with or without TTS), paced and de-duplicated recognizer
+  restarts, working voice stop confirmation ("confirm"/"cancel"/repeated
+  "stop") with a 12 s timeout, echo guard armed on TTS completion,
+  versionCode 3.
 
 ## In progress
 
-- Nothing; v1.1.0 is shipped and published.
+- Nothing; v1.1.1 is shipped and published.
 
 ## Blocked
 
@@ -25,8 +31,9 @@ Voice-controlled lab protocol timer — post-v1.0.0 bug fix and settings work
 
 ## Next 3 steps
 
-1. Verify v1.1.0 on a physical device, especially echo-prone scenarios
-   (pause during alarm, stop confirmation, long step details read aloud).
+1. Verify v1.1.1 on a physical device: a paused run must stay paused while
+   people talk nearby; say "stop" then "confirm"/"cancel" by voice; observe
+   that mic sessions restart calmly instead of looping.
 2. Decide whether to migrate signing out of Git into GitHub Secrets
    (AGENTS.md §3.1 deviation, see Open questions).
 3. Consider per-protocol alarm sound choice and more sample protocols.
