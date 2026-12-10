@@ -25,9 +25,12 @@ and you control everything with your voice.
   | “stop” | asks for confirmation, then say “confirm” / “cancel” |
 - **Time callouts** — spoken “2 minutes remaining”, “1 minute…”, “30 seconds…”,
   “10 seconds” for steps long enough to need them.
+- **Settings** (top-right gear icon) — spoken-announcement (TTS) on/off toggle,
+  dark/light theme toggle, and JSON backup/restore. Both toggles are saved
+  immediately and survive app restarts.
+- **Dark theme** — a dedicated dark “bench” palette; the status bar follows the
+  theme, and Android 13+ themed (monochrome) launcher icons are supported.
 - **Keep awake** — the screen never sleeps while a protocol is running.
-- **Backup & restore** — export/import the whole library as a JSON file
-  (top-right gear icon on the home screen).
 - **Sample protocol** — a detailed 8-step THP-1 subculture protocol (50 min)
   ships with the app and is fully editable.
 
@@ -84,6 +87,11 @@ required (minSdk 26).
 
 - Speech recognition uses the built-in Android recognizer (Google app). On
   devices without it the app shows a clear error instead of failing silently.
+- **Echo guard** — after every spoken announcement the app ignores the
+  microphone for ~2.5 s while the recognizer returns its final result for the
+  announcement. This prevents the app's own voice from ever pausing, resuming
+  or stopping the run by itself; if you speak immediately after an
+  announcement, say the command again once the announcement has fully ended.
 - If the microphone engine ever stalls, tap the red listening banner to restart
   it, or use the ⋮ menu.
 - This app is an organizational timer — it does not validate lab safety or
@@ -95,4 +103,10 @@ Kotlin, Jetpack Compose (Material 3), AndroidViewModel, SpeechRecognizer,
 TextToSpeech, MediaPlayer alarm, org.json persistence — no third-party
 dependencies beyond AndroidX, so builds stay fast and reproducible.
 
-Package: `com.farazjz.labassist` · version 1.0.0 · minSdk 26 / targetSdk 34.
+Package: `com.farazjz.labassist` · version 1.1.0 · minSdk 26 / targetSdk 34.
+
+## Development rules
+
+`AGENTS.md` in the repository root is the project-level source of truth for
+anyone (human or agent) working on this codebase: session startup, scope
+control, secret handling, verification checklist and release workflow.
