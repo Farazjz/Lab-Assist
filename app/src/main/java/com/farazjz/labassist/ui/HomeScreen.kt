@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,12 +26,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -43,13 +46,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.farazjz.labassist.AppViewModel
 import com.farazjz.labassist.data.Protocol
-import com.farazjz.labassist.ui.theme.DangerRed
+import com.farazjz.labassist.data.SettingsStore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,7 +59,7 @@ fun HomeScreen(appVm: AppViewModel) {
     val context = LocalContext.current
     val protocols by appVm.repo.protocols.collectAsState()
     var deleteTarget by remember { mutableStateOf<Protocol?>(null) }
-    var showBackup by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -99,8 +101,8 @@ fun HomeScreen(appVm: AppViewModel) {
             TopAppBar(
                 title = { Text("Lab Assist", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = { showBackup = true }) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Backup and restore")
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
                     }
                 }
             )
@@ -155,26 +157,80 @@ fun HomeScreen(appVm: AppViewModel) {
         )
     }
 
-    if (showBackup) {
+    if (showSettings) {
+        val ttsEnabled by SettingsStore.ttsEnabled.collectAsState()
+        val darkTheme by SettingsStore.darkTheme.collectAsState()
         AlertDialog(
-            onDismissRequest = { showBackup = false },
-            title = { Text("Backup & restore") },
+            onDismissRequest = { showSettings = false },
+            title = { Text("Settings") },
             text = {
-                Text("Export saves every protocol to a JSON file you can keep or share. Import replaces the current library with the contents of a backup file.")
+                Column {
+                    SettingRow(
+                        label = "Spoken announcements (TTS)",
+                        subtitle = "Reads each step and time callouts aloud",
+                        checked = ttsEnabled,
+                        onChange = { SettingsStore.setTtsEnabled(it) }
+                    )
+                    SettingRow(
+                        label = "Dark theme",
+                        subtitle = "Easier on the eyes at a dim bench",
+                        checked = darkTheme,
+                        onChange = { SettingsStore.setDarkTheme(it) }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Divider()
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Backup & restore",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(
+                        onClick = { exportLauncher.launch("lab_assist_backup.json") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Export all protocols (JSON)") }
+                    TextButton(
+                        onClick = {
+                            importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Import from backup file") }
+                    Text(
+                        "Import replaces the current library with the contents of the backup file.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             confirmButton = {
-                Button(onClick = {
-                    showBackup = false
-                    exportLauncher.launch("lab_assist_backup.json")
-                }) { Text("Export") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showBackup = false
-                    importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-                }) { Text("Import") }
+                TextButton(onClick = { showSettings = false }) { Text("Done") }
             }
         )
+    }
+}
+
+@Composable
+private fun SettingRow(
+    label: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -212,7 +268,7 @@ private fun ProtocolCard(
                     Icon(Icons.Filled.Edit, contentDescription = "Edit")
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = DangerRed)
+                    Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                 }
             }
             if (p.steps.isNotEmpty()) {
@@ -221,7 +277,7 @@ private fun ProtocolCard(
                     p.steps.take(3).mapIndexed { i, s -> "${i + 1}. ${s.title}" }
                         .joinToString("\n") + if (p.steps.size > 3) "\n+${p.steps.size - 3} more" else "",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF5B7083)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

@@ -350,7 +350,11 @@ private fun MicBanner(vm: RunViewModel) {
             .then(if (hasError) Modifier.clickable { vm.restartMic() } else Modifier),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (hasError) Color(0xFFFDECEC) else MaterialTheme.colorScheme.surface
+            containerColor = if (hasError) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
