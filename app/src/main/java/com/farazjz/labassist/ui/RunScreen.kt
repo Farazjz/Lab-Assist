@@ -168,7 +168,7 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
                         )
                         DropdownMenuItem(
                             text = { Text("Stop protocol") },
-                            onClick = { menuOpen = false; vm.requestStop() },
+                            onClick = { menuOpen = false; vm.stopRun() },
                             enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED
                         )
                     }
@@ -271,10 +271,6 @@ private fun PhaseChip(vm: RunViewModel) {
     val dotColor: Color
     val label: String
     when {
-        vm.confirmingStop -> {
-            dotColor = AmberWarn
-            label = "SAY \u201CCONFIRM\u201D OR \u201CCANCEL\u201D"
-        }
         vm.alarmRinging -> {
             dotColor = AmberWarn
             label = "STEP COMPLETE — DECIDE NEXT"
@@ -378,7 +374,6 @@ private fun MicBanner(vm: RunViewModel) {
             Column(Modifier.weight(1f)) {
                 val status = when {
                     hasError -> (vm.micError ?: "Microphone error") + " — tap to retry"
-                    vm.confirmingStop -> "Say \u201Cconfirm\u201D to stop, or \u201Ccancel\u201D to continue"
                     vm.listening -> "Listening — say a command"
                     else -> "Starting microphone…"
                 }

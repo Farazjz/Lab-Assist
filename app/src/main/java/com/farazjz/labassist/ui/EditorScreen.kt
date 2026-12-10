@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,14 +47,32 @@ import com.farazjz.labassist.AppViewModel
 import com.farazjz.labassist.data.LabStep
 import com.farazjz.labassist.data.Protocol
 import java.util.UUID
+import kotlin.math.roundToInt
+
+/** Unit the user chose for a step duration. */
+private enum class DurationUnit { MIN, SEC }
 
 private data class StepDraft(
     val id: String,
     val title: String,
     val detail: String,
-    val minutes: String,
-    val seconds: String
+    val value: String,
+    val unit: DurationUnit
 )
+
+/** Digits with at most one decimal point and two fraction digits. */
+private fun sanitizeDuration(v: String): String {
+    val cleaned = v.filter { it.isDigit() || it == '.' }
+    val dot = cleaned.indexOf('.')
+    if (dot == -1) return cleaned.take(6)
+    return cleaned.substring(0, dot + 1) +
+        cleaned.substring(dot + 1).filter { it.isDigit() }.take(2)
+}
+
+private fun draftSeconds(d: StepDraft): Int = when (d.unit) {
+    DurationUnit.MIN -> ((d.value.toDoubleOrNull() ?: 0.0) * 60).roundToInt()
+    DurationUnit.SEC -> (d.value.toDoubleOrNull() ?: 0.0).roundToInt()
+}.coerceIn(1, 86_399)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,8 +81,14 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
 
     val initialName = existing?.name ?: ""
     val initialSteps = existing?.steps?.map {
-        StepDraft(it.id, it.title, it.detail, (it.seconds / 60).toString(), (it.seconds % 60).toString())
-    } ?: listOf(StepDraft(UUID.randomUUID().toString(), "", "", "5", "0"))
+        // Existing protocols were stored as min+sec; show whole minutes as
+        // minutes, anything else as seconds.
+        if (it.seconds % 60 == 0) {
+            StepDraft(it.id, it.title, it.detail, (it.seconds / 60).toString(), DurationUnit.MIN)
+        } else {
+            StepDraft(it.id, it.title, it.detail, it.seconds.toString(), DurationUnit.SEC)
+        }
+    } ?: listOf(StepDraft(UUID.randomUUID().toString(), "", "", "5", DurationUnit.MIN))
 
     var name by rememberSaveable { mutableStateOf(initialName) }
     var steps by remember { mutableStateOf(initialSteps) }
@@ -97,7 +121,7 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
     }
 
     fun add() {
-        steps = steps + StepDraft(UUID.randomUUID().toString(), "", "", "5", "0")
+        steps = steps + StepDraft(UUID.randomUUID().toString(), "", "", "5", DurationUnit.MIN)
         markDirty()
     }
 
@@ -110,13 +134,11 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
             name = name.trim(),
             createdAt = existing?.createdAt ?: System.currentTimeMillis(),
             steps = steps.mapIndexed { i, d ->
-                val secs = ((d.minutes.toIntOrNull() ?: 0) * 60 + (d.seconds.toIntOrNull() ?: 0))
-                    .coerceIn(1, 86399)
                 LabStep(
                     id = d.id,
                     title = d.title.trim().ifBlank { "Step ${i + 1}" },
                     detail = d.detail.trim(),
-                    seconds = secs
+                    seconds = draftSeconds(d)
                 )
             }
         )
@@ -248,25 +270,37 @@ private fun StepEditorCard(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
-                    value = draft.minutes,
-                    onValueChange = { v -> onChange(draft.copy(minutes = v.filter { ch -> ch.isDigit() }.take(4))) },
-                    label = { Text("Min") },
+                    value = draft.value,
+                    onValueChange = { v -> onChange(draft.copy(value = sanitizeDuration(v))) },
+                    label = { Text("Duration") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.width(110.dp)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
-                    value = draft.seconds,
-                    onValueChange = { v -> onChange(draft.copy(seconds = v.filter { ch -> ch.isDigit() }.take(2))) },
-                    label = { Text("Sec") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.width(110.dp)
+                FilterChip(
+                    selected = draft.unit == DurationUnit.MIN,
+                    onClick = { onChange(draft.copy(unit = DurationUnit.MIN)) },
+                    label = { Text("min") }
+                )
+                FilterChip(
+                    selected = draft.unit == DurationUnit.SEC,
+                    onClick = { onChange(draft.copy(unit = DurationUnit.SEC)) },
+                    label = { Text("sec") }
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "= ${draftSeconds(draft)} seconds",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+            Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = draft.detail,
                 onValueChange = { onChange(draft.copy(detail = it)) },

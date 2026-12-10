@@ -5,6 +5,39 @@ The format follows Keep a Changelog; the project uses Semantic Versioning.
 
 ## Unreleased
 
+## 1.2.0
+
+### Added
+
+- Step durations can be entered in minutes OR seconds: each step has one
+  Duration field with a min/sec unit toggle (decimals like "1.5 min" work)
+  and the exact length is shown underneath. Existing protocols migrate
+  automatically — whole minutes stay minutes, anything else becomes seconds.
+
+### Fixed
+
+- "stop" now ends the run immediately. The old two-stage confirmation was
+  silent when TTS was off, waited 12 s for "confirm"/"cancel" and then
+  quietly cancelled itself, so after saying "stop" the run appeared to keep
+  going.
+- Phantom commands can no longer fire from recognition results that arrive
+  without any detected speech in the current listening session — the way
+  some recognizer implementations replay stale results when sessions
+  restart. Such results are still shown as "Heard: …" but never act.
+- A "resume" landing within 2.5 s of a voice pause — and a "pause" within
+  2.5 s of a voice resume — is treated as a replay and ignored, so a paused
+  run can no longer un-pause itself about a second later.
+- The step-complete alarm now rings for 6 s (was 3.5 s) before the run moves
+  on, so a "pause" spoken while the completion announcement is still playing
+  can be repeated and still land.
+- Identical final results within 1.2 s are discarded as replays (was 0.8 s).
+
+### Changed
+
+- Confirmation vocabulary removed: "confirm", "cancel", "yes", "no" and
+  "okay" are no longer commands (they only existed for the removed two-stage
+  stop), which further shrinks the false-trigger surface.
+
 ## 1.1.1
 
 ### Fixed

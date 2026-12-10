@@ -1,20 +1,21 @@
 package com.farazjz.labassist.voice
 
-enum class VoiceCommand { NEXT, PAUSE, RESUME, STOP, CONFIRM, CANCEL, REPEAT, TIME, UNKNOWN }
+enum class VoiceCommand { NEXT, PAUSE, RESUME, STOP, REPEAT, TIME, UNKNOWN }
 
 /**
  * Maps raw speech-to-text results onto app commands.
  *
  * Matching is deliberately strict: the WHOLE utterance must equal a known
  * phrase, optionally wrapped in polite fillers ("okay pause", "pause please",
- * "hey lab next"). Earlier versions matched a keyword anywhere inside the
- * sentence, so ordinary lab conversation ("... then continue with the next
- * step ...") fired commands on its own: a paused run resumed, steps skipped
- * and the stop dialog opened without the user ever addressing the app.
+ * "hey lab next"). Keyword-contains matching let ordinary lab conversation
+ * ("... then continue with the next step ...") fire commands on its own: a
+ * paused run resumed, steps skipped and the run stopped without the user ever
+ * addressing the app.
  *
  * Risky single words ("wait", "hold", "again", "forward", "advance", "ok",
- * "no") are intentionally NOT commands. A phrase like "wait a second" or
- * "hold on" is still accepted because it is unmistakably addressed to the app.
+ * "yes", "no") are intentionally NOT commands. A phrase like "wait a second"
+ * or "hold on" is still accepted because it is unmistakably addressed to the
+ * app. "stop" is accepted as a whole utterance only and stops immediately.
  */
 object CommandParser {
 
@@ -44,13 +45,6 @@ object CommandParser {
         "how much longer", "how much time left", "how much time is left",
         "minutes left", "seconds left", "whats the time left"
     )
-    private val CONFIRM = setOf(
-        "confirm", "yes", "yes stop", "do it", "ok", "okay"
-    )
-    private val CANCEL = setOf(
-        "cancel", "no", "no stop", "never mind", "nevermind",
-        "do not stop", "dont stop", "dont"
-    )
 
     private val phrases: Map<VoiceCommand, Set<String>> = mapOf(
         VoiceCommand.STOP to STOP,
@@ -58,9 +52,7 @@ object CommandParser {
         VoiceCommand.RESUME to RESUME,
         VoiceCommand.NEXT to NEXT,
         VoiceCommand.REPEAT to REPEAT,
-        VoiceCommand.TIME to TIME,
-        VoiceCommand.CONFIRM to CONFIRM,
-        VoiceCommand.CANCEL to CANCEL
+        VoiceCommand.TIME to TIME
     )
 
     /** Deterministic precedence when a phrase could belong to two sets. */
@@ -74,21 +66,10 @@ object CommandParser {
     private val leadFillers = setOf("please", "okay", "ok", "hey", "lab")
     private val tailFillers = setOf("please", "now")
 
-    fun parse(raw: String, confirmingStop: Boolean = false): VoiceCommand {
+    fun parse(raw: String): VoiceCommand {
         val base = normalize(raw)
         if (base.length < 2) return VoiceCommand.UNKNOWN
         val candidates = linkedSetOf(base, stripFillers(base))
-        if (confirmingStop) {
-            // While a stop is pending only confirmation vocabulary applies.
-            for (c in candidates) {
-                when {
-                    c in CONFIRM -> return VoiceCommand.CONFIRM
-                    c in CANCEL -> return VoiceCommand.CANCEL
-                    c in STOP -> return VoiceCommand.CONFIRM // repeated "stop" confirms
-                }
-            }
-            return VoiceCommand.UNKNOWN
-        }
         for (cmd in actionOrder) {
             val set = phrases.getValue(cmd)
             if (candidates.any { it in set }) return cmd

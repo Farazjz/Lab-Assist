@@ -18,12 +18,13 @@ import kotlinx.coroutines.launch
  * main thread (SpeechRecognizer requirement), so the scope passed in should be
  * a Main-dispatcher scope such as viewModelScope.
  *
- * Session churn is deliberately slow and de-duplicated: a quiet room ends a
- * session every few seconds, and the old 120-250 ms restart cadence produced
- * `ERROR_RECOGNIZER_BUSY` loops, a constantly restarting microphone and
- * re-delivered stale final results. Restart gaps are now spaced out, only one
- * restart is ever scheduled, and a final result identical to the previous one
- * within a short window is treated as a replay and ignored.
+ * Two guards keep phantom results from firing commands:
+ *  - A result only counts as a command if the CURRENT session actually heard
+ *    speech ([RecognitionListener.onBeginningOfSpeech] or a loud RMS peak).
+ *    Some recognizer implementations replay stale results when sessions are
+ *    restarted; those arrive without any speech activity and are now ignored.
+ *  - A final result identical to the previous one within a short window is
+ *    treated as a replay and dropped.
  */
 class VoiceEngine(
     private val context: Context,
@@ -40,6 +41,7 @@ class VoiceEngine(
     private var hardFailures = 0
     private var restartJob: Job? = null
     private var listeningNotified = false
+    private var speechSeen = false
     private var lastText: String? = null
     private var lastTextAt = 0L
     private val isAvailable = SpeechRecognizer.isRecognitionAvailable(context)
@@ -47,6 +49,7 @@ class VoiceEngine(
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             hardFailures = 0
+            speechSeen = false
             // Only notify on the first session so the banner does not flicker
             // each time a recognition session restarts.
             if (!listeningNotified) {
@@ -55,9 +58,15 @@ class VoiceEngine(
             }
         }
 
-        override fun onBeginningOfSpeech() {}
+        override fun onBeginningOfSpeech() {
+            speechSeen = true
+        }
 
-        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onRmsChanged(rmsdB: Float) {
+            // Fallback speech evidence for devices that skip the callback
+            // above; silence sits far below this level on any device.
+            if (rmsdB > 2.0f) speechSeen = true
+        }
 
         override fun onBufferReceived(buffer: ByteArray?) {}
 
@@ -87,8 +96,10 @@ class VoiceEngine(
                 .orEmpty()
                 .trim()
             if (text.isNotEmpty() && active && consumeIfFresh(text)) {
+                // Always show what was heard (useful when a phantom result is
+                // correctly ignored), but only act when speech was detected.
                 onHeard(text)
-                onUtterance(text)
+                if (speechSeen) onUtterance(text)
             }
             if (active) scheduleRestart(600)
         }
@@ -107,6 +118,7 @@ class VoiceEngine(
         active = true
         hardFailures = 0
         listeningNotified = false
+        speechSeen = false
         lastText = null
         lastTextAt = 0L
         try {
@@ -139,7 +151,7 @@ class VoiceEngine(
     /** True if the result is a fast repeat of the previous one (a replay). */
     private fun consumeIfFresh(text: String): Boolean {
         val now = System.currentTimeMillis()
-        val replay = text == lastText && now - lastTextAt < 800
+        val replay = text == lastText && now - lastTextAt < 1_200
         lastText = text
         lastTextAt = now
         return !replay

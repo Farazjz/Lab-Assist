@@ -9,8 +9,8 @@ and you control everything with your voice.
 ## Features
 
 - **Protocol library** — create, edit, reorder and delete protocols; each
-  protocol is a list of steps with name, spoken instructions and a
-  minutes/seconds timer.
+  protocol is a list of steps with name, spoken instructions and a duration
+  you can enter in minutes or seconds.
 - **Guided run** — each step announces itself with text-to-speech, shows a
   giant countdown, and rings the alarm when time is up, then automatically
   moves to the next step.
@@ -24,7 +24,7 @@ and you control everything with your voice.
   | “resume” / “continue” / “unpause” | continue the countdown |
   | “repeat” / “say again” | re-read the current step and time left |
   | “time left” / “how long” | speak the remaining time |
-  | “stop” | asks for confirmation, then say “confirm” / “cancel” |
+  | “stop” | stop the run immediately |
 - **Time callouts** — spoken “2 minutes remaining”, “1 minute…”, “30 seconds…”,
   “10 seconds” for steps long enough to need them.
 - **Settings** (top-right gear icon) — spoken-announcement (TTS) on/off toggle,
@@ -40,8 +40,9 @@ and you control everything with your voice.
 
 1. **Home** — protocol cards (tap a card to start a run, pencil to edit, bin to
    delete, floating “+ New protocol” button).
-2. **Editor** — protocol name plus one card per step (name, min/sec, spoken
-   instructions), with reorder and delete controls.
+2. **Editor** — protocol name plus one card per step (name, duration with a
+   min/sec unit toggle, spoken instructions), with reorder and delete
+   controls.
 3. **Run** — step title, spoken instructions, giant timer, progress bar and
    step dots, live microphone banner (“Listening… / Heard: …”), and a small
    ⋮ menu with Pause / Resume / Skip / Stop as a backup for voice control.
@@ -67,8 +68,8 @@ every `v*` tag push or manual dispatch and attaches it to a GitHub Release.
 Just push a tag:
 
 ```bash
-git tag v1.1.1
-git push origin v1.1.1
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 ## Install on your phone
@@ -104,9 +105,13 @@ required (minSdk 26).
   prevents the app's own voice from ever pausing, resuming or stopping the run
   by itself; if you speak immediately after an announcement, say the command
   again once the announcement has fully ended.
-- **Stop confirmation** times out after 12 s, so a pending “stop” never blocks
-  the run; with TTS disabled the on-screen chip shows when confirmation is
-  expected.
+- **Speech-activity guard** — a recognition result only acts as a command if
+  the current listening session actually detected speech. Stale results that
+  some recognizers replay when a session restarts are shown as “Heard: …”
+  but never act.
+- **Pause/resume lockout** — for 2.5 s after a voice pause, a “resume” is
+  ignored (and vice versa), so a replayed result cannot undo the command you
+  just gave.
 - If the microphone engine ever stalls, tap the red listening banner to restart
   it, or use the ⋮ menu.
 - This app is an organizational timer — it does not validate lab safety or
@@ -118,7 +123,7 @@ Kotlin, Jetpack Compose (Material 3), AndroidViewModel, SpeechRecognizer,
 TextToSpeech, MediaPlayer alarm, org.json persistence — no third-party
 dependencies beyond AndroidX, so builds stay fast and reproducible.
 
-Package: `com.farazjz.labassist` · version 1.1.1 · minSdk 26 / targetSdk 34.
+Package: `com.farazjz.labassist` · version 1.2.0 · minSdk 26 / targetSdk 34.
 
 ## Development rules
 
