@@ -34,9 +34,13 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/LabAssist-${{ github.ref_name }}.apk"
 
       - name: Upload build artifact
+        # The APK already ships with the GitHub Release below; the artifact
+        # is only a convenience copy. Never let the account-wide Actions
+        # storage quota block the release itself.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: LabAssist-APK
+          name: LabAssist-APK-${{ github.run_id }}
           path: dist/*.apk
 
       - name: Create GitHub Release
