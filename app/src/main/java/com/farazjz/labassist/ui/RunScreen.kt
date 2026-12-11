@@ -273,7 +273,7 @@ private fun PhaseChip(vm: RunViewModel) {
     when {
         vm.alarmRinging -> {
             dotColor = AmberWarn
-            label = "STEP COMPLETE — DECIDE NEXT"
+            label = "STEP COMPLETE — NEXT STEP STARTS"
         }
         vm.phase == RunPhase.PAUSED -> {
             dotColor = AmberWarn

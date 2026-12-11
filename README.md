@@ -3,8 +3,9 @@
 A voice-controlled Android protocol runner for the laboratory bench. Build your
 cell-culture or lab protocols as a list of timed steps, start a run, put the
 phone on the bench and keep **both hands on your work**: the app speaks each
-step aloud, counts down with a huge timer, rings an alarm when a step finishes,
-and you control everything with your voice.
+step aloud, counts down with a huge timer, plays a short beep when a step
+finishes and moves on automatically, and you control everything with your
+voice.
 
 ## Features
 
@@ -12,19 +13,25 @@ and you control everything with your voice.
   protocol is a list of steps with name, spoken instructions and a duration
   you can enter in minutes or seconds.
 - **Guided run** — each step announces itself with text-to-speech, shows a
-  giant countdown, and rings the alarm when time is up, then automatically
-  moves to the next step.
+  giant countdown, beeps for about 1.5 s when time is up, and automatically
+  starts the next step.
 - **Voice control (always listening during a run)** — say the command on its
   own; it is matched as a whole phrase, never as a keyword inside a longer
   sentence, so ordinary bench conversation cannot trigger it.
   | Say | Effect |
   |---|---|
   | “next” / “skip” / “go on” | jump to the next step immediately |
-  | “pause” / “hold on” / “wait a second” | freeze the countdown (silences the alarm) |
+  | “pause” / “hold on” / “wait a second” | freeze the countdown (stops the completion beep) |
   | “resume” / “continue” / “unpause” | continue the countdown |
   | “repeat” / “say again” | re-read the current step and time left |
   | “time left” / “how long” | speak the remaining time |
   | “stop” | stop the run immediately |
+
+  Short commands are misheard by recognizers surprisingly often — “pause”
+  comes back as “paws”, “paused”, “pores” or “pos” — so those homophones are
+  accepted too, as long as they are the whole utterance. You can also wrap a
+  command in polite phrases like “okay pause”, “pause please” or
+  “can you pause”.
 - **Time callouts** — spoken “2 minutes remaining”, “1 minute…”, “30 seconds…”,
   “10 seconds” for steps long enough to need them.
 - **Settings** (top-right gear icon) — spoken-announcement (TTS) on/off toggle,
@@ -68,8 +75,8 @@ every `v*` tag push or manual dispatch and attaches it to a GitHub Release.
 Just push a tag:
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.2.1
+git push origin v1.2.1
 ```
 
 ## Install on your phone
@@ -96,15 +103,19 @@ required (minSdk 26).
   step ...” — are ignored. This is what stops a paused run from resuming or
   steps from skipping because of background talk, with or without TTS.
 - **Microphone sessions restart regularly.** The stock recognizer ends every
-  listening session after a few seconds of silence and the app starts a new
-  one, so a periodic listening tone or mic indicator is normal. Restarts are
-  paced (600-900 ms, longer when the recognizer is busy) and identical results
-  within 800 ms are discarded as replays.
-- **Echo guard** — while an announcement is speaking and for a short grace
-  period after the speech engine finishes it, voice commands are ignored. This
+  listening session after a few seconds of silence — that is how Android's
+  speech recognition is designed, and there is no way to keep one session
+  alive without also delaying every command by seconds. The app therefore
+  restarts listening within ~0.4 s, so the microphone is effectively always
+  on; a brief mic-indicator blink every few seconds is normal and expected.
+- **Echo guard** — while an announcement is speaking, and for a grace period
+  after the speech engine finishes it, voice commands are ignored. This
   prevents the app's own voice from ever pausing, resuming or stopping the run
-  by itself; if you speak immediately after an announcement, say the command
-  again once the announcement has fully ended.
+  by itself. Announcements that cannot possibly form a command (step name,
+  duration) only need a 0.5 s guard, so commands work again almost
+  immediately; announcements that do contain command-like words keep the full
+  1.2 s guard. If you speak while an announcement is playing, say the command
+  again once it has fully ended.
 - **Speech-activity guard** — a recognition result only acts as a command if
   the current listening session actually detected speech. Stale results that
   some recognizers replay when a session restarts are shown as “Heard: …”
@@ -120,10 +131,10 @@ required (minSdk 26).
 ## Tech stack
 
 Kotlin, Jetpack Compose (Material 3), AndroidViewModel, SpeechRecognizer,
-TextToSpeech, MediaPlayer alarm, org.json persistence — no third-party
-dependencies beyond AndroidX, so builds stay fast and reproducible.
+TextToSpeech, ToneGenerator completion beep, org.json persistence — no
+third-party dependencies beyond AndroidX, so builds stay fast and reproducible.
 
-Package: `com.farazjz.labassist` · version 1.2.0 · minSdk 26 / targetSdk 34.
+Package: `com.farazjz.labassist` · version 1.2.1 · minSdk 26 / targetSdk 34.
 
 ## Development rules
 

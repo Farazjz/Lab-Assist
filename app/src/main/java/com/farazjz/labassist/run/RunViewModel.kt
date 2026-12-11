@@ -1,10 +1,7 @@
 package com.farazjz.labassist.run
 
 import android.app.Application
-import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.media.ToneGenerator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,11 +22,11 @@ import kotlinx.coroutines.launch
 
 enum class RunPhase { IDLE, RUNNING, PAUSED, FINISHED, STOPPED }
 
-/** Grace period covering the recognizer's final result for an announcement. */
-private const val TTS_ECHO_GUARD_MS = 1_200L
+/** The completion beep length — the run advances right after it. */
+private const val BEEP_MS = 1_500L
 
-/** Extra guard armed when the speech engine actually finishes an utterance. */
-private const val TTS_TAIL_GUARD_MS = 1_800L
+/** Time from step completion to the next step (beep plays within it). */
+private const val AUTO_ADVANCE_MS = 1_800L
 
 /**
  * A phantom "resume" right after a voice pause (or the reverse) must never
@@ -38,12 +35,22 @@ private const val TTS_TAIL_GUARD_MS = 1_800L
  */
 private const val TOGGLE_LOCKOUT_MS = 2_500L
 
-/** How long the alarm rings before the run moves on by itself. */
-private const val AUTO_ADVANCE_MS = 6_000L
+/** Grace period covering the recognizer's final result for an announcement. */
+private const val TTS_ECHO_GUARD_MS = 1_200L
+
+/** Extra guard armed when the speech engine actually finishes a RISKY utterance. */
+private const val TTS_TAIL_GUARD_MS = 1_200L
 
 /**
- * State machine for a guided protocol run: per-step countdown, alarm ring,
- * spoken announcements, time callouts and voice command handling.
+ * Announcements whose words cannot form a command ("Step 1 of 5: Wash the
+ * membrane. Duration: 4 minutes.") can never re-trigger one, so they only
+ * need this short guard to swallow the recognizer's trailing audio.
+ */
+private const val TTS_SHORT_GUARD_MS = 500L
+
+/**
+ * State machine for a guided protocol run: per-step countdown, completion
+ * beep, spoken announcements, time callouts and voice command handling.
  */
 class RunViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -75,7 +82,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private var ticker: Job? = null
     private var voice: VoiceEngine? = null
     private var tts: TtsEngine? = null
-    private var alarmPlayer: MediaPlayer? = null
+    private var beeper: ToneGenerator? = null
     private var pendingAdvance = false
     private var advanceOnResume = false
     private var endAt = 0L
@@ -88,11 +95,17 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
      * Echo guard: the recognizer keeps listening while the app speaks, and its
      * final result for the announcement arrives a moment AFTER the TTS engine
      * reports it is finished. Without a guard, an announcement containing a
-     * command word (e.g. "Paused. Say resume ...") would trigger itself and
-     * the run would resume/pause on its own. Every announcement arms this gate;
-     * voice commands are ignored until it expires.
+     * command word (e.g. "Paused. The timer is frozen.") could trigger itself
+     * and the run would resume/pause on its own.
+     *
+     * Announcements whose words cannot form a command only arm the short
+     * guard — this is what keeps voice commands usable right after normal
+     * step announcements instead of being swallowed for many seconds.
      */
     private var ttsGateUntil = 0L
+
+    /** Whether the most recent announcement can echo into a command. */
+    private var lastAnnounceRisky = false
 
     // Spoken with the word "remaining" (not "left") so the announcement can
     // never re-trigger the TIME command through mic echo.
@@ -110,8 +123,10 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     /** Central speaker: honours the TTS setting and arms the echo gate. */
     private fun announce(text: String, flush: Boolean = true) {
         if (!SettingsStore.ttsEnabled.value) return
+        lastAnnounceRisky = CommandParser.echoGateNeeded(text)
         tts?.speak(text, flush)
-        ttsGateUntil = System.currentTimeMillis() + TTS_ECHO_GUARD_MS
+        ttsGateUntil = System.currentTimeMillis() +
+            if (lastAnnounceRisky) TTS_ECHO_GUARD_MS else TTS_SHORT_GUARD_MS
     }
 
     fun start(protocolId: String) {
@@ -124,8 +139,10 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
             tts = TtsEngine(getApplication()) {
                 // The recognizer delivers its final result for an announcement a
                 // moment after the engine reports completion; re-arm the gate
-                // until the app is really silent.
-                ttsGateUntil = System.currentTimeMillis() + TTS_TAIL_GUARD_MS
+                // until the app is really silent. Risky announcements keep the
+                // long guard, harmless ones only the short one.
+                ttsGateUntil = System.currentTimeMillis() +
+                    if (lastAnnounceRisky) TTS_TAIL_GUARD_MS else TTS_SHORT_GUARD_MS
             }
         }
         voice = VoiceEngine(
@@ -196,7 +213,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         val p = protocol ?: return
         val cur = p.steps.getOrNull(stepIndex) ?: return
         alarmRinging = true
-        playAlarm()
+        playBeep()
         announce("Time. ${cur.title} complete.", flush = true)
         if (stepIndex + 1 < p.steps.size) {
             pendingAdvance = true
@@ -225,8 +242,6 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         remainingMs = (endAt - System.currentTimeMillis()).coerceAtLeast(0)
         phase = RunPhase.PAUSED
         ticker?.cancel()
-        // No command words in this sentence: even without the echo guard the
-        // app's own voice must never be able to resume the timer.
         announce("Paused. The timer is frozen.", flush = true)
     }
 
@@ -347,40 +362,40 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         announce("You have ${spokenRemaining(rem.coerceAtLeast(0))} remaining.", flush = true)
     }
 
-    private fun playAlarm() {
+    /**
+     * Short completion signal: a plain beep for ~1.5 s on the media stream.
+     * Deliberately NOT a looping alarm — the run moves on by itself right
+     * after it (see AUTO_ADVANCE_MS).
+     */
+    private fun playBeep() {
         try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            val mp = MediaPlayer()
-            mp.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
-            mp.setDataSource(getApplication(), uri)
-            mp.isLooping = true
-            mp.prepare()
-            mp.start()
-            alarmPlayer = mp
+            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, BEEP_MS.toInt())
+            beeper = tg
+            viewModelScope.launch {
+                delay(BEEP_MS + 400)
+                releaseBeeper()
+            }
         } catch (_: Exception) {
             try {
-                ToneGenerator(AudioManager.STREAM_ALARM, 100)
-                    .startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 3000)
+                ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+                    .startTone(ToneGenerator.TONE_PROP_BEEP2, 1_000)
             } catch (_: Exception) {
             }
         }
     }
 
-    private fun stopAlarm() {
-        alarmRinging = false
+    private fun releaseBeeper() {
         try {
-            alarmPlayer?.stop()
-            alarmPlayer?.release()
+            beeper?.release()
         } catch (_: Exception) {
         }
-        alarmPlayer = null
+        beeper = null
+    }
+
+    private fun stopAlarm() {
+        alarmRinging = false
+        releaseBeeper()
     }
 
     private fun spokenRemaining(ms: Long): String {
@@ -422,6 +437,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         advanceOnResume = false
         endAt = 0
         ttsGateUntil = 0
+        lastAnnounceRisky = false
         lastCommandAt = 0
         voicePauseAt = 0
         voiceResumeAt = 0

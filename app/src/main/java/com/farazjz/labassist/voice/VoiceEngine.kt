@@ -13,10 +13,13 @@ import kotlinx.coroutines.launch
 
 /**
  * Wraps SpeechRecognizer for always-listening, continuous recognition.
- * Recognition sessions end on their own (quiet microphone, error, result), so
- * the listener is restarted until [stop] is called. All callbacks run on the
- * main thread (SpeechRecognizer requirement), so the scope passed in should be
- * a Main-dispatcher scope such as viewModelScope.
+ * Recognition sessions end on their own after a few seconds of quiet — that
+ * is how Android's recognizer is designed and there is no supported way to
+ * keep one session alive without also delaying every command result by
+ * seconds. The engine therefore restarts immediately: the microphone is
+ * effectively always on, with a sub-second re-arm between sessions. All
+ * callbacks run on the main thread (SpeechRecognizer requirement), so the
+ * scope passed in should be a Main-dispatcher scope such as viewModelScope.
  *
  * Two guards keep phantom results from firing commands:
  *  - A result only counts as a command if the CURRENT session actually heard
@@ -80,8 +83,9 @@ class VoiceEngine(
                     stop()
                 }
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                    // Quiet microphone: the session simply ended, listen again.
-                    scheduleRestart(900)
+                    // Quiet microphone: the session simply ended, listen again
+                    // with the shortest gap that avoids ERROR_RECOGNIZER_BUSY.
+                    scheduleRestart(400)
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
                     if (registerHardFailure()) scheduleRestart(2_000)
                 else ->
@@ -101,7 +105,7 @@ class VoiceEngine(
                 onHeard(text)
                 if (speechSeen) onUtterance(text)
             }
-            if (active) scheduleRestart(600)
+            if (active) scheduleRestart(400)
         }
 
         override fun onPartialResults(partialResults: Bundle?) {}

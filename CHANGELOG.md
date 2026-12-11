@@ -5,6 +5,42 @@ The format follows Keep a Changelog; the project uses Semantic Versioning.
 
 ## Unreleased
 
+## 1.2.1
+
+### Fixed
+
+- "pause" is detected again. The strict whole-utterance matching added in
+  1.1.1 silently rejected the ways recognizers actually mishear the word —
+  "paws", "paused", "pores", "pos", "pors", "pods" and similar — so a spoken
+  pause looked like it was never heard. Each command now also accepts a
+  curated homophone list, still only as the WHOLE utterance, so background
+  conversation stays immune. "stop"/"next"/"resume"/"repeat" gained the same
+  treatment ("stops", "nexus", "resumed", "go ahead", "next one", …).
+- Commands work again right after normal step announcements. The echo guard
+  previously blocked voice input for the speech length + ~3 s after EVERY
+  announcement, which swallowed most of the first seconds of a step — the
+  moment you naturally try to pause. The guard is now fully armed only when
+  an announcement actually contains command-like words ("Paused. The timer is
+  frozen.", step instructions mentioning "pause"/"wait"/…); harmless
+  announcements (step name + duration) re-open voice commands after 0.5 s.
+- The microphone no longer feels like it is switching off. Android's
+  recognizer ends each session after a few seconds of silence by design (it
+  cannot be kept open without delaying every command by seconds), but the
+  restart gap is cut from 0.6-0.9 s to ~0.4 s, so the mic is effectively
+  always on and commands said between sessions are far less likely to be
+  lost. A brief mic-indicator blink every few seconds remains normal.
+
+### Changed
+
+- Step completion no longer rings a looping alarm. A short beep (~1.5 s)
+  plays and the run automatically moves to the next step about 1.8 s after
+  the timer reaches zero — no waiting, no "say next". Pausing or stopping
+  during the beep still works and takes precedence.
+- The completion beep uses the media volume (same stream as the spoken
+  announcements) instead of the alarm stream.
+- Polite filler phrases can now be multi-word: "can you pause",
+  "could you stop the protocol", "would you pause the timer" all parse.
+
 ## 1.2.0
 
 ### Added
