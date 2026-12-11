@@ -1,5 +1,6 @@
 package com.farazjz.labassist.ui
 
+import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,10 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.farazjz.labassist.AppViewModel
 import com.farazjz.labassist.BuildConfig
+import com.farazjz.labassist.R
+import com.farazjz.labassist.data.AppLang
 import com.farazjz.labassist.data.Protocol
 import com.farazjz.labassist.data.SettingsStore
 
@@ -75,9 +79,17 @@ fun HomeScreen(appVm: AppViewModel) {
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(appVm.repo.export().toByteArray())
                 }
-                Toast.makeText(context, "Backup saved", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.home_backup_saved),
+                    Toast.LENGTH_SHORT
+                ).show()
             }.onFailure {
-                Toast.makeText(context, "Could not save backup", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.home_backup_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -91,13 +103,15 @@ fun HomeScreen(appVm: AppViewModel) {
                     ?.use { it.readBytes().decodeToString() }
                     .orEmpty()
                 val n = appVm.repo.import(text)
+                val msg = if (n > 0) context.getString(R.string.home_imported_n, n)
+                else context.getString(R.string.home_import_failed)
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }.onFailure {
                 Toast.makeText(
                     context,
-                    if (n > 0) "Imported $n protocols" else "Could not read that file",
+                    context.getString(R.string.home_import_failed),
                     Toast.LENGTH_SHORT
                 ).show()
-            }.onFailure {
-                Toast.makeText(context, "Could not read that file", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -105,10 +119,25 @@ fun HomeScreen(appVm: AppViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Lab Assist", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.home_title), fontWeight = FontWeight.Bold) },
                 actions = {
+                    IconButton(onClick = { appVm.openHistory() }) {
+                        Icon(
+                            LabIcons.History,
+                            contentDescription = stringResource(R.string.home_history_cd)
+                        )
+                    }
+                    IconButton(onClick = { appVm.openTimers() }) {
+                        Icon(
+                            LabIcons.Timer,
+                            contentDescription = stringResource(R.string.home_timers_cd)
+                        )
+                    }
                     IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                        Icon(
+                            Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.home_settings_cd)
+                        )
                     }
                 }
             )
@@ -120,18 +149,18 @@ fun HomeScreen(appVm: AppViewModel) {
             ) {
                 ExtendedFloatingActionButton(
                     onClick = { appVm.openLibrary() }
-                ) { Text("Protocol library") }
+                ) { Text(stringResource(R.string.home_library_fab)) }
                 ExtendedFloatingActionButton(
                     onClick = { appVm.openEditor(null) },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("New protocol") }
+                    text = { Text(stringResource(R.string.home_new_protocol)) }
                 )
             }
         }
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Text(
-                "Your protocols",
+                stringResource(R.string.home_your_protocols),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
@@ -144,7 +173,10 @@ fun HomeScreen(appVm: AppViewModel) {
                 items(protocols, key = { it.id }) { p ->
                     ProtocolCard(
                         p = p,
-                        onRun = { appVm.openRun(p.id) },
+                        onRun = {
+                            if (p.materials.isNotEmpty()) appVm.openChecklist(p.id)
+                            else appVm.openRun(p.id)
+                        },
                         onEdit = { appVm.openEditor(p.id) },
                         onDelete = { deleteTarget = p }
                     )
@@ -157,16 +189,18 @@ fun HomeScreen(appVm: AppViewModel) {
     if (target != null) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete protocol?") },
-            text = { Text("\u201C${target.name}\u201D and all its steps will be removed from this device.") },
+            title = { Text(stringResource(R.string.home_delete_title)) },
+            text = { Text(stringResource(R.string.home_delete_text, target.name)) },
             confirmButton = {
                 Button(onClick = {
                     appVm.repo.delete(target.id)
                     deleteTarget = null
-                }) { Text("Delete") }
+                }) { Text(stringResource(R.string.home_delete_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text(stringResource(R.string.home_cancel))
+                }
             }
         )
     }
@@ -175,20 +209,21 @@ fun HomeScreen(appVm: AppViewModel) {
         val ttsEnabled by SettingsStore.ttsEnabled.collectAsState()
         val darkTheme by SettingsStore.darkTheme.collectAsState()
         val micRestartMs by SettingsStore.micRestartMs.collectAsState()
+        val language by SettingsStore.language.collectAsState()
         AlertDialog(
             onDismissRequest = { showSettings = false },
-            title = { Text("Settings") },
+            title = { Text(stringResource(R.string.settings_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     SettingRow(
-                        label = "Spoken announcements (TTS)",
-                        subtitle = "Reads each step and time callouts aloud",
+                        label = stringResource(R.string.settings_tts_label),
+                        subtitle = stringResource(R.string.settings_tts_subtitle),
                         checked = ttsEnabled,
                         onChange = { SettingsStore.setTtsEnabled(it) }
                     )
                     SettingRow(
-                        label = "Dark theme",
-                        subtitle = "Easier on the eyes at a dim bench",
+                        label = stringResource(R.string.settings_dark_label),
+                        subtitle = stringResource(R.string.settings_dark_subtitle),
                         checked = darkTheme,
                         onChange = { SettingsStore.setDarkTheme(it) }
                     )
@@ -196,7 +231,44 @@ fun HomeScreen(appVm: AppViewModel) {
                     Divider()
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Microphone re-listen delay",
+                        stringResource(R.string.settings_language_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LanguageChip(
+                            label = stringResource(R.string.settings_language_system),
+                            value = AppLang.SYSTEM,
+                            current = language
+                        )
+                        LanguageChip(
+                            label = stringResource(R.string.settings_language_en),
+                            value = AppLang.EN,
+                            current = language
+                        )
+                        LanguageChip(
+                            label = stringResource(R.string.settings_language_fa),
+                            value = AppLang.FA,
+                            current = language
+                        )
+                    }
+                    if (language == AppLang.FA) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            stringResource(R.string.settings_fa_voice_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Divider()
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        stringResource(R.string.settings_mic_delay),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -208,15 +280,25 @@ fun HomeScreen(appVm: AppViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        MicDelayChip("Fast 0.4 s", 400L, micRestartMs)
-                        MicDelayChip("Balanced 0.9 s", 900L, micRestartMs)
-                        MicDelayChip("Relaxed 2 s", 2_000L, micRestartMs)
+                        MicDelayChip(
+                            label = stringResource(R.string.settings_mic_fast),
+                            value = 400L,
+                            current = micRestartMs
+                        )
+                        MicDelayChip(
+                            label = stringResource(R.string.settings_mic_balanced),
+                            value = 900L,
+                            current = micRestartMs
+                        )
+                        MicDelayChip(
+                            label = stringResource(R.string.settings_mic_relaxed),
+                            value = 2_000L,
+                            current = micRestartMs
+                        )
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "How quickly the mic listens again after each recognition " +
-                            "session ends. Fast catches more speech between sessions; " +
-                            "relaxed makes the periodic mic on/off blink less frequent.",
+                        stringResource(R.string.settings_mic_help),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -224,7 +306,7 @@ fun HomeScreen(appVm: AppViewModel) {
                     Divider()
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Backup & restore",
+                        stringResource(R.string.settings_backup_title),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -232,15 +314,17 @@ fun HomeScreen(appVm: AppViewModel) {
                     TextButton(
                         onClick = { exportLauncher.launch("lab_assist_backup.json") },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Export all protocols (JSON)") }
+                    ) { Text(stringResource(R.string.settings_export)) }
                     TextButton(
                         onClick = {
-                            importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                            importLauncher.launch(
+                                arrayOf("application/json", "text/plain", "application/octet-stream")
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Import from backup file") }
+                    ) { Text(stringResource(R.string.settings_import)) }
                     Text(
-                        "Import replaces the current library with the contents of the backup file.",
+                        stringResource(R.string.settings_import_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -248,21 +332,39 @@ fun HomeScreen(appVm: AppViewModel) {
                     Divider()
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Developer: FarazTech",
+                        stringResource(R.string.settings_developer),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        "Version ${BuildConfig.VERSION_NAME}",
+                        stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showSettings = false }) { Text("Done") }
+                TextButton(onClick = { showSettings = false }) {
+                    Text(stringResource(R.string.settings_done))
+                }
             }
         )
     }
+}
+
+/** Switching the language recreates the activity with the new locale. */
+@Composable
+private fun LanguageChip(label: String, value: String, current: String) {
+    val context = LocalContext.current
+    FilterChip(
+        selected = current == value,
+        onClick = {
+            if (current != value) {
+                SettingsStore.setLanguage(value)
+                (context as? Activity)?.recreate()
+            }
+        },
+        label = { Text(label) }
+    )
 }
 
 @Composable
@@ -323,23 +425,31 @@ private fun ProtocolCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "${p.steps.size} steps · ${p.totalSeconds / 60} min · tap to start",
+                        stringResource(R.string.home_card_subtitle, p.steps.size, p.totalSeconds / 60),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Filled.Edit, contentDescription = "Edit")
+                    Icon(
+                        Icons.Filled.Edit,
+                        contentDescription = stringResource(R.string.home_edit_cd)
+                    )
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.home_delete_cd),
+                        tint = MaterialTheme.colorScheme.error
+                    )
                 }
             }
             if (p.steps.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     p.steps.take(3).mapIndexed { i, s -> "${i + 1}. ${s.title}" }
-                        .joinToString("\n") + if (p.steps.size > 3) "\n+${p.steps.size - 3} more" else "",
+                        .joinToString("\n") +
+                        if (p.steps.size > 3) "\n" + stringResource(R.string.home_more, p.steps.size - 3) else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

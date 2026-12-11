@@ -8,17 +8,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.farazjz.labassist.data.AppLang
+import com.farazjz.labassist.data.NoteRecord
 import com.farazjz.labassist.data.Protocol
 import com.farazjz.labassist.data.ProtocolRepository
+import com.farazjz.labassist.data.RunRecord
+import com.farazjz.labassist.data.RunStatus
+import com.farazjz.labassist.data.RunsRepository
 import com.farazjz.labassist.data.SettingsStore
 import com.farazjz.labassist.speech.TtsEngine
 import com.farazjz.labassist.voice.CommandParser
+import com.farazjz.labassist.voice.SpokenText
 import com.farazjz.labassist.voice.VoiceCommand
 import com.farazjz.labassist.voice.VoiceEngine
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 enum class RunPhase { IDLE, RUNNING, PAUSED, FINISHED, STOPPED }
 
@@ -48,13 +55,22 @@ private const val TTS_TAIL_GUARD_MS = 1_200L
  */
 private const val TTS_SHORT_GUARD_MS = 500L
 
+/** How long the "Note saved" confirmation stays on screen. */
+private const val NOTE_FLASH_MS = 4_000L
+
 /**
  * State machine for a guided protocol run: per-step countdown, completion
  * beep, spoken announcements, time callouts and voice command handling.
+ *
+ * Since v1.4.0 the run is also recorded into the Run History (F-1): status,
+ * planned/active time, skipped steps and voice notes (F-2) are persisted when
+ * the run finishes or is stopped.
  */
 class RunViewModel(app: Application) : AndroidViewModel(app) {
 
     lateinit var repo: ProtocolRepository
+
+    private var runsRepo: RunsRepository? = null
 
     var protocol by mutableStateOf<Protocol?>(null)
         private set
@@ -81,6 +97,14 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     var alarmRinging by mutableStateOf(false)
         private set
 
+    /** Text of the most recent voice note, shown briefly as confirmation. */
+    var lastNote by mutableStateOf<String?>(null)
+        private set
+
+    /** Number of notes captured in the current run (live counter). */
+    var noteCount by mutableStateOf(0)
+        private set
+
     private var ticker: Job? = null
     private var voice: VoiceEngine? = null
     private var tts: TtsEngine? = null
@@ -88,10 +112,12 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingAdvance = false
     private var advanceOnResume = false
     private var endAt = 0L
-    private val callouts = mutableSetOf<Long>()
+    private val calloutsSeen = mutableSetOf<Long>()
     private var lastCommandAt = 0L
     private var voicePauseAt = 0L
     private var voiceResumeAt = 0L
+    private var spoken = SpokenText.forLanguage(AppLang.EN)
+    private var noteFlashJob: Job? = null
 
     /**
      * Echo guard: the recognizer keeps listening while the app speaks, and its
@@ -109,17 +135,17 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     /** Whether the most recent announcement can echo into a command. */
     private var lastAnnounceRisky = false
 
-    // Spoken with the word "remaining" (not "left") so the announcement can
-    // never re-trigger the TIME command through mic echo.
-    private val calloutList = listOf(
-        120_000L to "2 minutes remaining",
-        60_000L to "1 minute remaining",
-        30_000L to "30 seconds remaining",
-        10_000L to "10 seconds"
-    )
+    // Run-history bookkeeping (F-1): active time excludes pauses.
+    private var runStartAt = 0L
+    private var activeSince = 0L
+    private var accumulatedMs = 0L
+    private var completedCount = 0
+    private val skippedList = mutableListOf<String>()
+    private val pendingNotes = mutableListOf<NoteRecord>()
 
-    fun attach(r: ProtocolRepository) {
+    fun attach(r: ProtocolRepository, runs: RunsRepository?) {
         repo = r
+        runsRepo = runs
     }
 
     /** Central speaker: honours the TTS setting and arms the echo gate. */
@@ -142,9 +168,13 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         if (p.steps.isEmpty()) return
         protocol = p
         SettingsStore.init(getApplication())
+        val eff = effectiveLang()
+        spoken = SpokenText.forLanguage(eff)
+        val voiceTag = if (eff == AppLang.FA) "fa-IR" else "en-US"
         if (SettingsStore.ttsEnabled.value) {
             tts = TtsEngine(
                 getApplication(),
+                languageTag = voiceTag,
                 // Fires the instant the app's voice actually starts playing:
                 // free the mic so it cannot transcribe our own announcements.
                 onSpeakingStart = { voice?.suspendForSpeech() },
@@ -159,15 +189,23 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
                 }
             )
         }
-        voice = buildVoiceEngine()
+        voice = buildVoiceEngine(voiceTag)
         voice?.start()
-        announce("Starting ${p.name}.", flush = true)
+        runStartAt = System.currentTimeMillis()
+        activeSince = runStartAt
+        accumulatedMs = 0L
+        completedCount = 0
+        skippedList.clear()
+        pendingNotes.clear()
+        noteCount = 0
+        announce(spoken.starting(p.name), flush = true)
         beginStep(0)
     }
 
-    private fun buildVoiceEngine(): VoiceEngine = VoiceEngine(
+    private fun buildVoiceEngine(languageTag: String): VoiceEngine = VoiceEngine(
         getApplication(),
         viewModelScope,
+        languageCode = languageTag,
         restartDelayMs = { SettingsStore.micRestartMs.value },
         appAudioActive = { tts?.isSpeaking == true || beeper != null || alarmRinging },
         onUtterance = { text -> handleUtterance(text) },
@@ -175,6 +213,11 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         onListeningChange = { listening = it },
         onSuspendChange = { micPaused = it },
         onErrorMsg = { micError = it }
+    )
+
+    private fun effectiveLang(): String = AppLang.resolve(
+        SettingsStore.language.value,
+        Locale.getDefault().toLanguageTag()
     )
 
     private fun beginStep(i: Int) {
@@ -194,12 +237,12 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         stepTotalMs = ms
         endAt = System.currentTimeMillis() + ms
         remainingMs = ms
-        callouts.clear()
+        calloutsSeen.clear()
         phase = RunPhase.RUNNING
         startTicker()
-        val parts = mutableListOf("Step ${i + 1} of ${p.steps.size}: ${s.title}.")
+        val parts = mutableListOf(spoken.stepOf(i, p.steps.size, s.title))
         if (s.detail.isNotBlank()) parts.add(s.detail.trim())
-        parts.add("Duration: ${spokenRemaining(s.seconds * 1000L)}.")
+        parts.add(spoken.duration(spoken.spoken(s.seconds * 1000L)))
         announce(parts.joinToString(" "), flush = false)
     }
 
@@ -220,9 +263,9 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun checkCallouts(rem: Long) {
-        for ((threshold, msg) in calloutList) {
-            if (rem <= threshold && threshold !in callouts && stepTotalMs >= threshold * 2) {
-                callouts.add(threshold)
+        for ((threshold, msg) in spoken.callouts) {
+            if (rem <= threshold && threshold !in calloutsSeen && stepTotalMs >= threshold * 2) {
+                calloutsSeen.add(threshold)
                 announce(msg, flush = false)
             }
         }
@@ -231,9 +274,10 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private fun onStepTimeUp() {
         val p = protocol ?: return
         val cur = p.steps.getOrNull(stepIndex) ?: return
+        completedCount++
         alarmRinging = true
         playBeep()
-        announce("Time. ${cur.title} complete.", flush = true)
+        announce(spoken.timeUp(cur.title), flush = true)
         if (stepIndex + 1 < p.steps.size) {
             pendingAdvance = true
             viewModelScope.launch {
@@ -258,10 +302,13 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         if (alarmRinging || pendingAdvance) advanceOnResume = true
         pendingAdvance = false
         stopAlarm()
-        remainingMs = (endAt - System.currentTimeMillis()).coerceAtLeast(0)
+        val now = System.currentTimeMillis()
+        accumulatedMs += now - activeSince
+        activeSince = 0
+        remainingMs = (endAt - now).coerceAtLeast(0)
         phase = RunPhase.PAUSED
         ticker?.cancel()
-        announce("Paused. The timer is frozen.", flush = true)
+        announce(spoken.paused(), flush = true)
     }
 
     fun resume() {
@@ -271,18 +318,30 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
             beginStep(stepIndex + 1)
             return
         }
-        endAt = System.currentTimeMillis() + remainingMs
+        activeSince = System.currentTimeMillis()
+        endAt = activeSince + remainingMs
         phase = RunPhase.RUNNING
         startTicker()
-        announce("Resuming. ${spokenRemaining(remainingMs)} remaining.", flush = true)
+        announce(spoken.resuming(spoken.spoken(remainingMs)), flush = true)
     }
 
     fun next() {
         when (phase) {
-            RunPhase.RUNNING -> beginStep(stepIndex + 1)
-            RunPhase.PAUSED -> beginStep(stepIndex + 1)
+            RunPhase.RUNNING -> skipCurrent()
+            RunPhase.PAUSED -> skipCurrent()
             else -> {}
         }
+    }
+
+    /** Manual or voice skip — the abandoned step lands in the run history. */
+    private fun skipCurrent() {
+        val p = protocol ?: return
+        if (stepIndex + 1 < p.steps.size) {
+            // Skipping the LAST step simply finishes the run — the step is
+            // not "skipped", the run just ends there (recorded as partial).
+            skippedList.add(p.steps[stepIndex].title)
+        }
+        beginStep(stepIndex + 1)
     }
 
     /** Stops the run immediately — voice "stop" and the ⋮ menu both use it. */
@@ -295,25 +354,55 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         stopAlarm()
         ticker?.cancel()
         phase = RunPhase.STOPPED
+        recordRun(RunStatus.STOPPED)
         voice?.stop()
         listening = false
         val title = protocol?.steps?.getOrNull(stepIndex)?.title ?: ""
-        announce("Protocol stopped at step ${stepIndex + 1}: $title.", flush = true)
+        announce(spoken.stoppedAt(stepIndex, title), flush = true)
     }
 
     private fun finishAll() {
         stopAlarm()
         ticker?.cancel()
         phase = RunPhase.FINISHED
+        recordRun(RunStatus.COMPLETED)
         voice?.stop()
         listening = false
-        announce("Protocol complete. All ${protocol?.steps?.size ?: 0} steps done. Great work.", flush = true)
+        announce(spoken.finished(protocol?.steps?.size ?: 0), flush = true)
+    }
+
+    /** Writes the finished run into the Run History (planned/actual, skips, notes). */
+    private fun recordRun(status: String) {
+        val p = protocol ?: return
+        val store = runsRepo ?: return
+        val now = System.currentTimeMillis()
+        if (activeSince > 0) {
+            accumulatedMs += now - activeSince
+            activeSince = 0
+        }
+        store.add(
+            RunRecord(
+                protocolId = p.id,
+                protocolName = p.name,
+                startedAt = runStartAt,
+                endedAt = now,
+                status = status,
+                plannedSeconds = p.totalSeconds,
+                actualSeconds = (accumulatedMs / 1000).toInt(),
+                stepsTotal = p.steps.size,
+                stepsCompleted = completedCount,
+                skippedSteps = skippedList.toList(),
+                notes = pendingNotes.toList()
+            )
+        )
     }
 
     fun restartMic() {
         micError = null
         if (voice == null && protocol != null) {
-            voice = buildVoiceEngine()
+            voice = buildVoiceEngine(
+                if (effectiveLang() == AppLang.FA) "fa-IR" else "en-US"
+            )
         }
         voice?.restart()
     }
@@ -328,12 +417,21 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         // for the echo-guard window after each announcement.
         if (tts?.isSpeaking == true) return
         if (System.currentTimeMillis() < ttsGateUntil) return
-        val cmd = CommandParser.parse(text)
-        if (cmd == VoiceCommand.UNKNOWN) return
         // Burst guard: a replayed or immediately repeated result must not fire
-        // a second command.
+        // a second command (or a second note).
         val now = System.currentTimeMillis()
         if (now - lastCommandAt < 600) return
+        // Voice notes (F-2): prefix capture, checked BEFORE the strict command
+        // parse — "note" never matches a command phrase, but this order keeps
+        // the two paths unambiguous.
+        val note = CommandParser.parseNote(text)
+        if (note != null) {
+            lastCommandAt = now
+            saveNote(note)
+            return
+        }
+        val cmd = CommandParser.parse(text)
+        if (cmd == VoiceCommand.UNKNOWN) return
         lastCommandAt = now
         // Toggle lockout: a "resume" landing seconds after a voice pause is a
         // replay, not the user — and vice versa.
@@ -356,14 +454,39 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Buffers the note and confirms it (voice when TTS is on, beep otherwise). */
+    private fun saveNote(text: String) {
+        pendingNotes.add(
+            NoteRecord(
+                text = text,
+                stepIndex = stepIndex,
+                stepTitle = stepTitle,
+                at = System.currentTimeMillis()
+            )
+        )
+        noteCount = pendingNotes.size
+        lastNote = text
+        noteFlashJob?.cancel()
+        noteFlashJob = viewModelScope.launch {
+            delay(NOTE_FLASH_MS)
+            lastNote = null
+        }
+        if (SettingsStore.ttsEnabled.value) {
+            // "Note saved." contains no command words — short echo guard only.
+            announce(spoken.noteSaved(), flush = true)
+        } else {
+            playNoteBeep()
+        }
+    }
+
     fun repeatStep() {
         val p = protocol ?: return
         val s = p.steps.getOrNull(stepIndex) ?: return
         val rem = if (phase == RunPhase.PAUSED) remainingMs else endAt - System.currentTimeMillis()
-        val parts = mutableListOf("Step ${stepIndex + 1} of ${p.steps.size}: ${s.title}.")
+        val parts = mutableListOf(spoken.stepOf(stepIndex, p.steps.size, s.title))
         if (s.detail.isNotBlank()) parts.add(s.detail.trim())
         if (phase == RunPhase.RUNNING || phase == RunPhase.PAUSED) {
-            parts.add("${spokenRemaining(rem.coerceAtLeast(0))} remaining.")
+            parts.add(spoken.remaining(spoken.spoken(rem.coerceAtLeast(0))))
         }
         announce(parts.joinToString(" "), flush = true)
     }
@@ -371,7 +494,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private fun announceTime() {
         if (phase != RunPhase.RUNNING && phase != RunPhase.PAUSED) return
         val rem = if (phase == RunPhase.PAUSED) remainingMs else endAt - System.currentTimeMillis()
-        announce("You have ${spokenRemaining(rem.coerceAtLeast(0))} remaining.", flush = true)
+        announce(spoken.youHave(spoken.spoken(rem.coerceAtLeast(0))), flush = true)
     }
 
     /**
@@ -400,6 +523,21 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** One short beep confirming a saved note when TTS is off. */
+    private fun playNoteBeep() {
+        voice?.unmuteMedia()
+        try {
+            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
+            beeper = tg
+            viewModelScope.launch {
+                delay(700)
+                releaseBeeper()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     private fun releaseBeeper() {
         try {
             beeper?.release()
@@ -413,19 +551,9 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         releaseBeeper()
     }
 
-    private fun spokenRemaining(ms: Long): String {
-        val total = ((ms + 999) / 1000).coerceAtLeast(1)
-        val m = total / 60
-        val s = total % 60
-        return when {
-            m > 0 && s > 0 -> "$m minutes $s seconds"
-            m > 0 -> if (m == 1L) "1 minute" else "$m minutes"
-            else -> if (s == 1L) "1 second" else "$s seconds"
-        }
-    }
-
     override fun onCleared() {
         ticker?.cancel()
+        noteFlashJob?.cancel()
         stopAlarm()
         voice?.stop()
         tts?.shutdown()
@@ -433,6 +561,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reset() {
         ticker?.cancel()
+        noteFlashJob?.cancel()
         stopAlarm()
         voice?.stop()
         voice = null
@@ -449,6 +578,8 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         listening = false
         micPaused = false
         micError = null
+        lastNote = null
+        noteCount = 0
         pendingAdvance = false
         advanceOnResume = false
         endAt = 0
@@ -457,6 +588,12 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         lastCommandAt = 0
         voicePauseAt = 0
         voiceResumeAt = 0
-        callouts.clear()
+        runStartAt = 0
+        activeSince = 0
+        accumulatedMs = 0
+        completedCount = 0
+        skippedList.clear()
+        pendingNotes.clear()
+        calloutsSeen.clear()
     }
 }

@@ -30,11 +30,32 @@ object ProtocolLibrary {
     /** One protocol offered by the library. */
     data class Entry(val fileName: String, val protocol: Protocol)
 
+    /**
+     * Reason codes for Empty/Error results — LibraryScreen maps them to
+     * localized strings, so the network layer never carries UI text.
+     */
+    object Code {
+        const val REPO_UNREACHABLE = "repo_unreachable"
+        const val NO_FILES = "no_files"
+        const val RATE_LIMIT = "rate_limit"
+        const val HTTP = "http"
+        const val LISTING = "listing"
+        const val OFFLINE = "offline"
+        const val TIMEOUT = "timeout"
+        const val NETWORK = "network"
+        const val UNEXPECTED = "unexpected"
+        const val NONE_READABLE = "none_readable"
+    }
+
     sealed class Result {
         /** Library loaded. [skipped] counts files that could not be read. */
         data class Ok(val entries: List<Entry>, val skipped: Int) : Result()
-        data class Empty(val message: String) : Result()
-        data class Error(val message: String) : Result()
+        data class Empty(val code: String) : Result()
+        data class Error(
+            val code: String,
+            val httpCode: Int = 0,
+            val skipped: Int = 0
+        ) : Result()
     }
 
     /**
@@ -47,23 +68,15 @@ object ProtocolLibrary {
         try {
             val (code, body) = httpGet(LIST_URL)
             when {
-                code == 404 -> Result.Empty(
-                    "The Open-Protocol repository is empty or not reachable yet. " +
-                        "Protocol files will appear here as soon as they are published."
-                )
-                code == 403 -> Result.Error(
-                    "GitHub's anonymous request limit for this network was reached. " +
-                        "Please try again in about an hour."
-                )
-                code !in 200..299 -> Result.Error(
-                    "GitHub answered with HTTP $code. Please try again later."
-                )
+                code == 404 -> Result.Empty(Code.REPO_UNREACHABLE)
+                code == 403 -> Result.Error(Code.RATE_LIMIT)
+                code !in 200..299 -> Result.Error(Code.HTTP, code)
                 else -> readProtocols(body)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.Error(friendlyMessage(e))
+            Result.Error(errorCode(e))
         }
     }
 
@@ -82,13 +95,10 @@ object ProtocolLibrary {
             }
         } catch (_: Exception) {
             null
-        } ?: return Result.Error("Could not read the library listing from GitHub.")
+        } ?: return Result.Error(Code.LISTING)
 
         if (files.isEmpty()) {
-            return Result.Empty(
-                "No protocols are published in the library yet. " +
-                    "Check back soon or add one to the repository."
-            )
+            return Result.Empty(Code.NO_FILES)
         }
 
         val entries = mutableListOf<Entry>()
@@ -108,11 +118,8 @@ object ProtocolLibrary {
         entries.sortBy { it.protocol.name.lowercase() }
         return when {
             entries.isNotEmpty() -> Result.Ok(entries, skipped)
-            skipped > 0 -> Result.Error(
-                "Found $skipped library file(s), but none of them could be read as a protocol. " +
-                    "They may be malformed JSON."
-            )
-            else -> Result.Empty("No protocols are published in the library yet.")
+            skipped > 0 -> Result.Error(Code.NONE_READABLE, skipped = skipped)
+            else -> Result.Empty(Code.NO_FILES)
         }
     }
 
@@ -174,14 +181,10 @@ object ProtocolLibrary {
         }
     }
 
-    private fun friendlyMessage(e: Exception): String = when (e) {
-        is UnknownHostException ->
-            "No internet connection. Check Wi-Fi or mobile data and try again."
-        is SocketTimeoutException ->
-            "GitHub took too long to answer. Check the connection and try again."
-        is java.io.IOException ->
-            "Could not reach GitHub. Check the connection and try again."
-        else ->
-            "Something went wrong while loading the library (" + e.javaClass.simpleName + ")."
+    private fun errorCode(e: Exception): String = when (e) {
+        is UnknownHostException -> Code.OFFLINE
+        is SocketTimeoutException -> Code.TIMEOUT
+        is java.io.IOException -> Code.NETWORK
+        else -> Code.UNEXPECTED
     }
 }

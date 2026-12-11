@@ -28,6 +28,7 @@ import java.util.Locale
  */
 class TtsEngine(
     context: Context,
+    private val languageTag: String = "en-US",
     private val onSpeakingStart: () -> Unit = {},
     private val onIdle: () -> Unit = {}
 ) {
@@ -40,6 +41,11 @@ class TtsEngine(
 
     @Volatile
     private var dead = false
+
+    /** True when the requested language was missing and English is used. */
+    @Volatile
+    var languageFallback = false
+        private set
 
     /** Utterances waiting for the engine to finish initializing. */
     private val queue = ArrayDeque<Pair<String, Boolean>>()
@@ -83,7 +89,20 @@ class TtsEngine(
                 ready = status == TextToSpeech.SUCCESS
                 if (ready) {
                     try {
-                        tts?.language = Locale.US
+                        // Try the requested language first; if the installed
+                        // engine has no data for it (Persian is missing on
+                        // many devices), fall back to English so the
+                        // announcements stay intelligible rather than being
+                        // garbled letter by letter.
+                        val wanted = Locale.forLanguageTag(languageTag)
+                        val res = tts?.setLanguage(wanted)
+                        val usable = res == TextToSpeech.LANG_AVAILABLE ||
+                            res == TextToSpeech.LANG_COUNTRY_AVAILABLE ||
+                            res == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE
+                        if (!usable) {
+                            tts?.language = Locale.US
+                            languageFallback = true
+                        }
                         tts?.setSpeechRate(1.05f)
                         tts?.setOnUtteranceProgressListener(progressListener)
                     } catch (_: Exception) {

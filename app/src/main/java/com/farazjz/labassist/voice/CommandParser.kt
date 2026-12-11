@@ -22,6 +22,16 @@ enum class VoiceCommand { NEXT, PAUSE, RESUME, STOP, REPEAT, TIME, UNKNOWN }
  * "no") are intentionally NOT commands. "wait" IS a pause command at the
  * user's explicit request, as are "hold on", "wait a second" and "freeze".
  * "stop" is accepted as a whole utterance only and stops immediately.
+ *
+ * Persian (Farsi) commands work the same way. Per the v1.4.0 decision, the
+ * bare word "توقف" is mapped to PAUSE — an accidental run stop aborts the
+ * whole protocol, so stopping requires an explicit verb form:
+ * "متوقف کن", "قطع کن" or "پایان". Both languages stay active at once, so
+ * English commands still land while the recognizer runs in fa-IR mode.
+ *
+ * Voice notes are prefix-captured: an utterance starting with a note trigger
+ * ("note ...", "make a note ...", "یادداشت ...") stores everything after the
+ * trigger as a free-text note — see [parseNote].
  */
 object CommandParser {
 
@@ -29,31 +39,41 @@ object CommandParser {
         "stop", "stops", "stopped", "stopp", "stop protocol", "stop the protocol",
         "stop run", "stop the run", "stop everything", "stop timer", "stop the timer",
         "stop it", "stop step", "stop the step", "end protocol", "end run",
-        "end everything", "abort", "abort protocol", "stock"
+        "end everything", "abort", "abort protocol", "stock",
+        // Persian — explicit stop forms only (bare "توقف" is a pause).
+        "پایان", "متوقف کن", "قطع کن", "لغو", "لغو کن",
+        "پایان پروتکل", "پایان کار"
     )
     private val PAUSE = setOf(
         "pause", "paused", "paus", "pauze", "paws", "pores", "pos", "pors",
         "pods", "pals", "poz", "pozz", "pause timer", "pause the timer",
         "pause step", "pause protocol", "hold on", "hold it", "freeze",
-        "wait", "wait a second", "wait a moment"
+        "wait", "wait a second", "wait a moment",
+        // Persian — bare "توقف" pauses; stopping needs "متوقف کن"/"پایان".
+        "توقف", "توقف موقت", "مکث", "صبر", "صبر کن", "نگه دار", "فریز"
     )
     private val RESUME = setOf(
         "resume", "resumed", "resumes", "rezume", "resume timer", "resume the timer",
         "resume step", "unpause", "go ahead", "carry on", "continue",
-        "continue timer", "continue the timer"
+        "continue timer", "continue the timer",
+        "ادامه", "ادامه بده", "ادامه کار", "از سر بگیر"
     )
     private val NEXT = setOf(
         "next", "nexts", "nexus", "next step", "next one", "next up", "skip",
-        "skip step", "skip this step", "skip it", "go on", "move on"
+        "skip step", "skip this step", "skip it", "go on", "move on",
+        "بعدی", "مرحله بعد", "مرحله بعدی", "قدم بعد", "قدم بعدی", "رد کن"
     )
     private val REPEAT = setOf(
         "repeat", "repeats", "repeated", "repeat step", "say that again",
-        "say again", "what step", "whats my step", "what is my step"
+        "say again", "what step", "whats my step", "what is my step",
+        "تکرار", "تکرار کن", "دوباره بگو"
     )
     private val TIME = setOf(
         "time left", "time remaining", "how long", "how much time",
         "how much longer", "how much time left", "how much time is left",
-        "whats the time left"
+        "whats the time left",
+        "چقدر مانده", "چقدر مونده", "چقدر وقت مانده", "چقدر زمان مانده",
+        "چقدر باقی مانده", "زمان باقی مانده", "وقت باقی مانده"
     )
 
     private val phrases: Map<VoiceCommand, Set<String>> = mapOf(
@@ -73,12 +93,19 @@ object CommandParser {
 
     // Polite fillers allowed around a command, e.g. "okay pause" or
     // "pause please". Stripped before matching. Multi-word fillers are
-    // supported ("can you pause", "hey lab next").
+    // supported ("can you pause", "hey lab next", "بعدی لطفا").
     private val leadFillers = setOf(
         "please", "okay", "ok", "hey", "lab", "hey lab", "lab assist",
-        "can you", "could you", "would you", "lab assist app"
+        "can you", "could you", "would you", "lab assist app",
+        "لطفا", "لطفاً", "سلام"
     )
-    private val tailFillers = setOf("please", "now")
+    private val tailFillers = setOf("please", "now", "لطفا", "لطفاً")
+
+    // Longest triggers first so "make a note" wins over "note".
+    private val noteTriggers = listOf(
+        "make a note", "take a note", "add a note", "make note", "new note",
+        "note", "یادداشت کن", "یادداشت بساز", "یادداشت"
+    )
 
     fun parse(raw: String): VoiceCommand {
         val base = normalize(raw)
@@ -89,6 +116,35 @@ object CommandParser {
             if (candidates.any { it in set }) return cmd
         }
         return VoiceCommand.UNKNOWN
+    }
+
+    /**
+     * Prefix-captures a voice note. Returns the note text (original casing
+     * and punctuation preserved) when the utterance starts with a note
+     * trigger followed by content, or null when this was not a note.
+     */
+    fun parseNote(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return null
+        val lower = trimmed.lowercase()
+        for (trigger in noteTriggers) {
+            val isPersian = trigger[0] in '\u0600'..'\u06FF'
+            val haystack = if (isPersian) trimmed else lower
+            if (!haystack.startsWith(trigger)) continue
+            val rest = trimmed.substring(trigger.length)
+            // "notes" must not match "note": require a separator (whitespace,
+            // ZWNJ or punctuation) directly after the trigger — otherwise the
+            // utterance is just another word that starts with the trigger.
+            val first = rest.firstOrNull() ?: return null
+            if (!first.isWhitespace() && first != '\u200C' &&
+                first !in ":,.\u060C\u061B\u061F-" && first != '\u2013' && first != '\u2014'
+            ) continue
+            val text = rest
+                .replaceFirst(Regex("^[\\s\u200C:,.\u060C\u061B\u061F\u2013\u2014-]+"), "")
+                .trim()
+            if (text.isNotEmpty()) return text
+        }
+        return null
     }
 
     /**
@@ -121,11 +177,22 @@ object CommandParser {
         return false
     }
 
+    /**
+     * Keeps Latin letters and the Persian/Arabic script range, folding
+     * Arabic-only characters onto their Persian equivalents (recognizers
+     * mix them), dropping ZWNJ, diacritics and digits.
+     */
     private fun normalize(raw: String): String = raw
         .lowercase()
         .replace('\u2019', ' ')
         .replace("'", "")
-        .replace(Regex("[^a-z ]"), " ")
+        .replace('ي', 'ی')
+        .replace('ك', 'ک')
+        .replace('ة', 'ه')
+        .replace('\u200C', ' ')
+        .replace(Regex("[\u064B-\u065F\u0670]"), "")
+        .replace(Regex("[\u0660-\u0669\u06F0-\u06F9]"), " ")
+        .replace(Regex("[^a-z\u0600-\u06FF ]"), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
 

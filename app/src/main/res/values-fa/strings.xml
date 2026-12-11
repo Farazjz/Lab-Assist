@@ -1,0 +1,207 @@
+<resources>
+    <string name="app_name">Lab Assist</string>
+
+    <!-- Home -->
+    <string name="home_title">Lab Assist</string>
+    <string name="home_your_protocols">پروتکل\u200Cهای شما</string>
+    <string name="home_settings_cd">تنظیمات</string>
+    <string name="home_history_cd">تاریخچه اجرا</string>
+    <string name="home_timers_cd">تایمرهای سریع</string>
+    <string name="home_library_fab">کتابخانه پروتکل</string>
+    <string name="home_new_protocol">پروتکل جدید</string>
+    <string name="home_card_subtitle">%1$d مرحله · %2$d دقیقه · برای شروع لمس کنید</string>
+    <string name="home_more">+%1$d مورد دیگر</string>
+    <string name="home_edit_cd">ویرایش</string>
+    <string name="home_delete_cd">حذف</string>
+    <string name="home_delete_title">پروتکل حذف شود؟</string>
+    <string name="home_delete_text">«%1$s» و همه مرحله\u200Cهایش از این دستگاه حذف می\u200Cشوند.</string>
+    <string name="home_delete_confirm">حذف</string>
+    <string name="home_cancel">لغو</string>
+    <string name="home_backup_saved">نسخه پشتیبان ذخیره شد</string>
+    <string name="home_backup_failed">ذخیره نسخه پشتیبان ممکن نشد</string>
+    <string name="home_imported_n">%1$d پروتکل وارد شد</string>
+    <string name="home_import_failed">خواندن این فایل ممکن نشد</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_done">تمام</string>
+    <string name="settings_tts_label">اعلام صوتی (TTS)</string>
+    <string name="settings_tts_subtitle">هر مرحله و زمان باقی\u200Cمانده را بلند می\u200Cخواند</string>
+    <string name="settings_dark_label">تم تاریک</string>
+    <string name="settings_dark_subtitle">در نور کمِ آزمایشگاه راحت\u200Cتر است</string>
+    <string name="settings_language_label">زبان</string>
+    <string name="settings_language_system">سیستم</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_fa">فارسی</string>
+    <string name="settings_fa_voice_hint">اگر صدای فارسی روی دستگاه نصب نباشد، اعلام\u200Cها به انگلیسی می\u200Cمانند.</string>
+    <string name="settings_mic_delay">تأخیر شنیدن دوباره میکروفون</string>
+    <string name="settings_mic_fast">سریع 0.4 ثانیه</string>
+    <string name="settings_mic_balanced">متعادل 0.9 ثانیه</string>
+    <string name="settings_mic_relaxed">آرام 2 ثانیه</string>
+    <string name="settings_mic_help">میکروفون پس از پایان هر جلسه تشخیص، چقدر زود دوباره گوش می\u200Cدهد. سریع گفتار بین جلسه\u200Cها را بیشتر می\u200Cگیرد؛ آرام چشمکِ روشن/خاموش میکروفون را کم\u200Cتر می\u200Cکند.</string>
+    <string name="settings_backup_title">پشتیبان\u200Cگیری و بازیابی</string>
+    <string name="settings_export">خروجی همه پروتکل\u200Cها (JSON)</string>
+    <string name="settings_import">ورود از فایل پشتیبان</string>
+    <string name="settings_import_note">ورود فایل، کتابخانه فعلی را با محتوای فایل پشتیبان جایگزین می\u200Cکند.</string>
+    <string name="settings_developer">توسعه\u200Cدهنده: FarazTech</string>
+    <string name="settings_version">نسخه %1$s</string>
+
+    <!-- Editor -->
+    <string name="editor_new_title">پروتکل جدید</string>
+    <string name="editor_edit_title">ویرایش پروتکل</string>
+    <string name="editor_save">ذخیره</string>
+    <string name="editor_back_cd">بازگشت</string>
+    <string name="editor_name_label">نام پروتکل</string>
+    <string name="editor_steps_heading">مرحله\u200Cها — هر مرحله شمارش معکوس خودش را دارد</string>
+    <string name="editor_materials_heading">مواد لازم — پیش از اجرا به\u200Cصورت چک\u200Cلیست نشان داده می\u200Cشود</string>
+    <string name="editor_material_hint">مثلاً PBS، تریپان بلو، فلاسک T25</string>
+    <string name="editor_add_material">افزودن ماده</string>
+    <string name="editor_step_label">مرحله %1$d</string>
+    <string name="editor_step_name">نام مرحله</string>
+    <string name="editor_duration">مدت</string>
+    <string name="editor_min">دقیقه</string>
+    <string name="editor_sec">ثانیه</string>
+    <string name="editor_equals_seconds">= %1$d ثانیه</string>
+    <string name="editor_spoken_label">دستور گفتاری (بلند خوانده می\u200Cشود)</string>
+    <string name="editor_add_step">افزودن مرحله</string>
+    <string name="editor_move_up_cd">انتقال به بالا</string>
+    <string name="editor_move_down_cd">انتقال به پایین</string>
+    <string name="editor_remove_cd">حذف مرحله</string>
+    <string name="editor_discard_title">تغییرها دور ریخته شود؟</string>
+    <string name="editor_discard_text">ویرایش\u200Cهای شما در این پروتکل ذخیره نشده است.</string>
+    <string name="editor_discard">دور ریختن</string>
+    <string name="editor_keep_editing">ادامه ویرایش</string>
+
+    <!-- Library -->
+    <string name="library_title">کتابخانه پروتکل</string>
+    <string name="library_back_cd">بازگشت</string>
+    <string name="library_refresh_cd">بازخوانی</string>
+    <string name="library_subtitle">پروتکل\u200Cهای آماده از %1$s — برای کپی به کتابخانه خودتان Add را لمس کنید.</string>
+    <string name="library_add">افزودن</string>
+    <string name="library_added">افزوده شد</string>
+    <string name="library_added_toast">«%1$s» به پروتکل\u200Cهای شما افزوده شد</string>
+    <string name="library_skipped">%1$d فایل مخزن قابل خواندن نبود و پنهان شد.</string>
+    <string name="library_card_subtitle">%1$d مرحله · %2$d دقیقه · %3$s</string>
+    <string name="library_more">+%1$d مورد دیگر</string>
+    <string name="library_retry">تلاش دوباره</string>
+    <string name="library_empty_repo">مخزن Open-Protocol خالی است یا هنوز در دسترس نیست. به محض انتشار، فایل\u200Cهای پروتکل اینجا نمایش داده می\u200Cشوند.</string>
+    <string name="library_empty_none">هنوز هیچ پروتکلی در کتابخانه منتشر نشده است. بعداً سر بزنید یا به مخزن پروتکل اضافه کنید.</string>
+    <string name="library_err_rate">سقف درخواست\u200Cهای ناشناس گیت\u200Cهاب برای این شبکه پر شده است. حدود یک ساعت دیگر دوباره تلاش کنید.</string>
+    <string name="library_err_http">گیت\u200Cهاب با خطای HTTP %1$d پاسخ داد. بعداً دوباره تلاش کنید.</string>
+    <string name="library_err_listing">خواندن فهرست کتابخانه از گیت\u200Cهاب ممکن نشد.</string>
+    <string name="library_err_offline">اتصال اینترنت نیست. وای\u200Cفای یا داده موبایل را بررسی و دوباره تلاش کنید.</string>
+    <string name="library_err_timeout">گیت\u200Cهاب دیر پاسخ داد. اتصال را بررسی و دوباره تلاش کنید.</string>
+    <string name="library_err_network">رسیدن به گیت\u200Cهاب ممکن نشد. اتصال را بررسی و دوباره تلاش کنید.</string>
+    <string name="library_err_unexpected">بارگذاری کتابخانه با مشکل روبه\u200Cرو شد. دوباره تلاش کنید.</string>
+    <string name="library_err_none_readable">%1$d فایل پیدا شد اما هیچ\u200Cکدام به\u200Cعنوان پروتکل قابل خواندن نبودند.</string>
+
+    <!-- Checklist -->
+    <string name="checklist_title">چک\u200Cلیست مواد</string>
+    <string name="checklist_subtitle">چیزهایی که برای «%1$s» آماده دارید را علامت بزنید.</string>
+    <string name="checklist_start">شروع اجرا</string>
+    <string name="checklist_skip">ردکردن چک\u200Cلیست</string>
+
+    <!-- Run -->
+    <string name="run_step_counter">مرحله %1$d از %2$d</string>
+    <string name="run_menu_cd">منو</string>
+    <string name="run_menu_pause">توقف موقت</string>
+    <string name="run_menu_resume">ادامه</string>
+    <string name="run_menu_skip">رفتن به مرحله بعد</string>
+    <string name="run_menu_stop">توقف پروتکل</string>
+    <string name="run_step_complete">مرحله کامل شد</string>
+    <string name="run_chip_step_complete">مرحله کامل شد — مرحله بعد شروع می\u200Cشود</string>
+    <string name="run_chip_paused">متوقف موقت — بگویید «ادامه»</string>
+    <string name="run_chip_running">در حال اجرا</string>
+    <string name="run_btn_pause">مکث</string>
+    <string name="run_btn_resume">ادامه</string>
+    <string name="run_btn_skip">بعدی</string>
+    <string name="run_btn_repeat">تکرار</string>
+    <string name="run_btn_stop">پایان</string>
+    <string name="run_help_bar">دستورهای صوتی — کل عبارت را بگویید</string>
+    <string name="run_help_title">دستورهای صوتی</string>
+    <string name="run_help_next">بعدی</string>
+    <string name="run_help_next_phrases">بعدی · مرحله بعد · مرحله بعدی · قدم بعدی · رد کن</string>
+    <string name="run_help_pause">توقف موقت</string>
+    <string name="run_help_pause_phrases">توقف · توقف موقت · مکث · صبر کن · نگه دار · فریز</string>
+    <string name="run_help_resume">ادامه</string>
+    <string name="run_help_resume_phrases">ادامه · ادامه بده · ادامه کار · از سر بگیر</string>
+    <string name="run_help_repeat">تکرار</string>
+    <string name="run_help_repeat_phrases">تکرار · تکرار کن · دوباره بگو</string>
+    <string name="run_help_time">زمان</string>
+    <string name="run_help_time_phrases">چقدر مانده · چقدر وقت مانده · چقدر زمان مانده · چقدر باقی مانده · زمان باقی مانده</string>
+    <string name="run_help_stop">پایان</string>
+    <string name="run_help_stop_phrases">پایان · متوقف کن · قطع کن · لغو · لغو کن</string>
+    <string name="run_help_note">یادداشت</string>
+    <string name="run_help_note_phrases">«یادداشت …» — هرچه بعد از «یادداشت» بگویید به\u200Cعنوان یادداشت همان مرحله ذخیره می\u200Cشود</string>
+    <string name="run_help_fillers">الفاظ اضافه و اشتباه شنیدن هم کار می\u200Cکنند: «لطفا توقف»، «توقف لطفا»، «مکث»…</string>
+    <string name="run_help_close">متوجه شدم</string>
+    <string name="run_mic_error">خطای میکروفون</string>
+    <string name="run_tap_retry">برای تلاش دوباره لمس کنید</string>
+    <string name="run_mic_speaking">در حال گفتن — میکروفون هنگام اعلام خاموش است</string>
+    <string name="run_mic_listening">در حال شنیدن — دستور بگویید</string>
+    <string name="run_mic_starting">روشن کردن میکروفون…</string>
+    <string name="run_heard">شنیده شد: «%1$s»</string>
+    <string name="run_note_saved">یادداشت ذخیره شد</string>
+    <string name="run_notes_count">%1$d یادداشت</string>
+    <string name="run_result_complete_title">پروتکل کامل شد</string>
+    <string name="run_result_stopped_title">پروتکل متوقف شد</string>
+    <string name="run_result_complete_text">هر %1$d مرحله انجام شد — مجموع %2$d دقیقه.</string>
+    <string name="run_result_stopped_text">در مرحله %1$d از %2$d متوقف شد.</string>
+    <string name="run_result_back">بازگشت</string>
+    <string name="run_result_again">اجرای دوباره</string>
+    <string name="run_perm_title">اجازه میکروفون لازم است</string>
+    <string name="run_perm_text">لَب اسیست با صدای شما کنترل می\u200Cشود تا هر دو دستتان روی کار باشد. فقط هنگام اجرای پروتکل گوش می\u200Cدهد و این\u200Cها را می\u200Cفهمد: بعدی، توقف موقت، ادامه، تکرار، چقدر مانده و پایان.</string>
+    <string name="run_perm_allow">اجازه میکروفون</string>
+    <string name="run_perm_open_settings">باز کردن تنظیمات برنامه</string>
+    <string name="run_perm_back">بازگشت به پروتکل\u200Cها</string>
+
+    <!-- History -->
+    <string name="history_title">تاریخچه اجرا</string>
+    <string name="history_back_cd">بازگشت</string>
+    <string name="history_export_cd">خروجی CSV</string>
+    <string name="history_clear_cd">پاک\u200Cکردن همه</string>
+    <string name="history_empty">هنوز اجرایی ثبت نشده است. هر اجرای کامل یا متوقف\u200Cشده خودکار اینجا ثبت می\u200Cشود.</string>
+    <string name="history_clear_title">تاریخچه اجرا پاک شود؟</string>
+    <string name="history_clear_text">همه رکوردهای اجرا و یادداشت\u200Cهای صوتی\u200Cشان از این دستگاه حذف می\u200Cشود.</string>
+    <string name="history_clear_confirm">پاک\u200Cکردن همه</string>
+    <string name="history_status_completed">کامل شد</string>
+    <string name="history_status_stopped">متوقف شد</string>
+    <string name="history_card_time">%1$s از %2$s</string>
+    <string name="history_card_skipped">%1$d ردشده</string>
+    <string name="history_detail_title">جزئیات اجرا</string>
+    <string name="history_detail_planned">برنامه\u200Cریزی\u200Cشده: %1$s</string>
+    <string name="history_detail_actual">زمان فعال: %1$s</string>
+    <string name="history_detail_steps">مرحله\u200Cهای کامل\u200Cشده: %1$d از %2$d</string>
+    <string name="history_detail_skipped">ردشده: %1$s</string>
+    <string name="history_detail_no_skipped">هیچ مرحله\u200Cای رد نشد</string>
+    <string name="history_notes_heading">یادداشت\u200Cهای صوتی</string>
+    <string name="history_note_line">%1$s · %2$s</string>
+    <string name="history_no_notes">در این اجرا یادداشت صوتی نیست</string>
+    <string name="history_close">بستن</string>
+    <string name="history_delete_run">حذف این اجرا</string>
+    <string name="history_export_saved">خروجی CSV ساخته شد</string>
+    <string name="history_export_failed">ساخت خروجی CSV ممکن نشد</string>
+
+    <!-- Timers -->
+    <string name="timers_title">تایمرهای سریع</string>
+    <string name="timers_back_cd">بازگشت</string>
+    <string name="timers_start_cd">شروع</string>
+    <string name="timers_edit_cd">ویرایش</string>
+    <string name="timers_delete_cd">حذف</string>
+    <string name="timers_add">افزودن پیش\u200Cفرض</string>
+    <string name="timers_hint">تایمرهای آزمایشگاهی تک\u200Cلمسی. در تاریخچه اجرا ثبت نمی\u200Cشوند.</string>
+    <string name="timers_voice_hint">صدا اینجا هم کار می\u200Cکند: توقف موقت · ادامه · چقدر مانده · پایان</string>
+    <string name="timers_dialog_label">نام</string>
+    <string name="timers_dialog_minutes">دقیقه</string>
+    <string name="timers_dialog_seconds">ثانیه</string>
+    <string name="timers_dialog_save">ذخیره</string>
+    <string name="timers_dialog_cancel">لغو</string>
+    <string name="timers_delete_title">پیش\u200Cفرض حذف شود؟</string>
+    <string name="timers_delete_text">«%1$s» از پیش\u200Cفرض\u200Cها حذف می\u200Cشود.</string>
+    <string name="timers_delete_confirm">حذف</string>
+    <string name="timers_done_label">تایمر تمام شد</string>
+    <string name="timers_btn_stop_alarm">قطع آلارم</string>
+    <string name="timers_btn_restart">شروع دوباره</string>
+    <string name="timers_btn_close">بستن</string>
+    <string name="timers_invalid_input">نام و مدت بیش از 0 ثانیه وارد کنید.</string>
+</resources>

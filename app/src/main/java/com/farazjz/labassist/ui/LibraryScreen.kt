@@ -1,6 +1,7 @@
 package com.farazjz.labassist.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -45,17 +46,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.farazjz.labassist.AppViewModel
+import com.farazjz.labassist.R
 import com.farazjz.labassist.data.ProtocolLibrary
 
 /** UI state of the library screen. */
 private sealed class LibraryUiState {
     data object Loading : LibraryUiState()
     data class Ready(val entries: List<ProtocolLibrary.Entry>, val skipped: Int) : LibraryUiState()
-    data class Empty(val message: String) : LibraryUiState()
-    data class Failure(val message: String) : LibraryUiState()
+    data class Empty(val code: String) : LibraryUiState()
+    data class Error(
+        val code: String,
+        val httpCode: Int,
+        val skipped: Int
+    ) : LibraryUiState()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,27 +73,59 @@ fun LibraryScreen(appVm: AppViewModel) {
     var state by remember { mutableStateOf<LibraryUiState>(LibraryUiState.Loading) }
     var reloadKey by remember { mutableIntStateOf(0) }
 
+    BackHandler { appVm.back() }
+
     LaunchedEffect(reloadKey) {
         state = LibraryUiState.Loading
         state = when (val r = ProtocolLibrary.fetch()) {
             is ProtocolLibrary.Result.Ok -> LibraryUiState.Ready(r.entries, r.skipped)
-            is ProtocolLibrary.Result.Empty -> LibraryUiState.Empty(r.message)
-            is ProtocolLibrary.Result.Error -> LibraryUiState.Failure(r.message)
+            is ProtocolLibrary.Result.Empty -> LibraryUiState.Empty(r.code)
+            is ProtocolLibrary.Result.Error -> LibraryUiState.Error(r.code, r.httpCode, r.skipped)
         }
+    }
+
+    @Composable
+    fun stateMessage(s: LibraryUiState): String = when (s) {
+        is LibraryUiState.Empty -> when (s.code) {
+            ProtocolLibrary.Code.REPO_UNREACHABLE ->
+                stringResource(R.string.library_empty_repo)
+            else -> stringResource(R.string.library_empty_none)
+        }
+        is LibraryUiState.Error -> when (s.code) {
+            ProtocolLibrary.Code.RATE_LIMIT -> stringResource(R.string.library_err_rate)
+            ProtocolLibrary.Code.HTTP ->
+                stringResource(R.string.library_err_http, s.httpCode)
+            ProtocolLibrary.Code.LISTING -> stringResource(R.string.library_err_listing)
+            ProtocolLibrary.Code.OFFLINE -> stringResource(R.string.library_err_offline)
+            ProtocolLibrary.Code.TIMEOUT -> stringResource(R.string.library_err_timeout)
+            ProtocolLibrary.Code.NETWORK -> stringResource(R.string.library_err_network)
+            ProtocolLibrary.Code.NONE_READABLE ->
+                stringResource(R.string.library_err_none_readable, s.skipped)
+            else -> stringResource(R.string.library_err_unexpected)
+        }
+        else -> ""
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Protocol library", fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(stringResource(R.string.library_title), fontWeight = FontWeight.Bold)
+                },
                 navigationIcon = {
-                    IconButton(onClick = { appVm.openHome() }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = { appVm.back() }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.library_back_cd)
+                        )
                     }
                 },
                 actions = {
                     IconButton(onClick = { reloadKey++ }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.library_refresh_cd)
+                        )
                     }
                 }
             )
@@ -94,8 +133,7 @@ fun LibraryScreen(appVm: AppViewModel) {
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Text(
-                "Ready-made protocols from ${ProtocolLibrary.REPO_URL} — " +
-                    "tap Add to copy one into your own library.",
+                stringResource(R.string.library_subtitle, ProtocolLibrary.REPO_URL),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
@@ -106,13 +144,13 @@ fun LibraryScreen(appVm: AppViewModel) {
                     contentAlignment = Alignment.Center
                 ) { CircularProgressIndicator() }
 
-                is LibraryUiState.Failure -> LibraryMessage(
-                    s.message,
-                    actionLabel = "Retry",
+                is LibraryUiState.Error -> LibraryMessage(
+                    stateMessage(s),
+                    actionLabel = stringResource(R.string.library_retry),
                     onAction = { reloadKey++ }
                 )
 
-                is LibraryUiState.Empty -> LibraryMessage(s.message)
+                is LibraryUiState.Empty -> LibraryMessage(stateMessage(s))
 
                 is LibraryUiState.Ready -> {
                     // A protocol whose name already exists locally counts as
@@ -128,12 +166,15 @@ fun LibraryScreen(appVm: AppViewModel) {
                         items(s.entries) { entry ->
                             LibraryCard(
                                 entry = entry,
-                                alreadyAdded = entry.protocol.name.trim().lowercase() in existingNames,
+                                alreadyAdded =
+                                    entry.protocol.name.trim().lowercase() in existingNames,
                                 onAdd = {
                                     appVm.repo.addImported(entry.protocol)
                                     Toast.makeText(
                                         context,
-                                        "Added \"${entry.protocol.name}\" to your protocols",
+                                        context.getString(
+                                            R.string.library_added_toast, entry.protocol.name
+                                        ),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -142,8 +183,7 @@ fun LibraryScreen(appVm: AppViewModel) {
                         if (s.skipped > 0) {
                             item {
                                 Text(
-                                    "${s.skipped} file(s) in the repository could not be read " +
-                                        "and were hidden.",
+                                    stringResource(R.string.library_skipped, s.skipped),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -204,8 +244,10 @@ private fun LibraryCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "${p.steps.size} steps · ${p.totalSeconds / 60} min · " +
-                            entry.fileName,
+                        stringResource(
+                            R.string.library_card_subtitle,
+                            p.steps.size, p.totalSeconds / 60, entry.fileName
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -213,17 +255,19 @@ private fun LibraryCard(
                 Spacer(Modifier.width(8.dp))
                 if (alreadyAdded) {
                     FilledTonalButton(onClick = {}, enabled = false) {
-                        Text("Added")
+                        Text(stringResource(R.string.library_added))
                     }
                 } else {
-                    Button(onClick = onAdd) { Text("Add") }
+                    Button(onClick = onAdd) { Text(stringResource(R.string.library_add)) }
                 }
             }
             if (p.steps.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     p.steps.take(3).mapIndexed { i, step -> "${i + 1}. ${step.title}" }
-                        .joinToString("\n") + if (p.steps.size > 3) "\n+${p.steps.size - 3} more" else "",
+                        .joinToString("\n") +
+                        if (p.steps.size > 3) "\n" + stringResource(R.string.library_more, p.steps.size - 3)
+                        else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

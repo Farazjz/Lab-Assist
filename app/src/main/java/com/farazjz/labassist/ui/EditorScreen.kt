@@ -14,7 +14,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -27,6 +28,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -40,10 +42,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.farazjz.labassist.AppViewModel
+import com.farazjz.labassist.R
 import com.farazjz.labassist.data.LabStep
 import com.farazjz.labassist.data.Protocol
 import java.util.UUID
@@ -80,6 +84,7 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
     val existing = protocolId?.let { appVm.repo.byId(it) }
 
     val initialName = existing?.name ?: ""
+    val initialMaterials = existing?.materials ?: emptyList()
     val initialSteps = existing?.steps?.map {
         // Existing protocols were stored as min+sec; show whole minutes as
         // minutes, anything else as seconds.
@@ -91,12 +96,28 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
     } ?: listOf(StepDraft(UUID.randomUUID().toString(), "", "", "5", DurationUnit.MIN))
 
     var name by rememberSaveable { mutableStateOf(initialName) }
+    var materials by remember { mutableStateOf(initialMaterials) }
     var steps by remember { mutableStateOf(initialSteps) }
     var dirty by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
 
     fun markDirty() {
         dirty = true
+    }
+
+    fun updateMaterial(i: Int, text: String) {
+        materials = materials.toMutableList().also { it[i] = text }
+        markDirty()
+    }
+
+    fun addMaterial() {
+        materials = materials + ""
+        markDirty()
+    }
+
+    fun removeMaterial(i: Int) {
+        materials = materials.filterIndexed { idx, _ -> idx != i }
+        markDirty()
     }
 
     fun update(i: Int, d: StepDraft) {
@@ -133,6 +154,7 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
             id = existing?.id ?: UUID.randomUUID().toString(),
             name = name.trim(),
             createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+            materials = materials.map { it.trim() }.filter { it.isNotEmpty() },
             steps = steps.mapIndexed { i, d ->
                 LabStep(
                     id = d.id,
@@ -151,15 +173,27 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (existing == null) "New protocol" else "Edit protocol") },
+                title = {
+                    Text(
+                        if (existing == null) stringResource(R.string.editor_new_title)
+                        else stringResource(R.string.editor_edit_title)
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = { if (dirty) confirmDiscard = true else appVm.openHome() }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(
+                        onClick = {
+                            if (dirty) confirmDiscard = true else appVm.back()
+                        }
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.editor_back_cd)
+                        )
                     }
                 },
                 actions = {
                     TextButton(onClick = { save() }, enabled = canSave) {
-                        Text("Save", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.editor_save), fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -169,14 +203,49 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it; markDirty() },
-                label = { Text("Protocol name") },
+                label = { Text(stringResource(R.string.editor_name_label)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             )
             Text(
-                "Steps — each step gets its own countdown timer",
+                stringResource(R.string.editor_materials_heading),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            )
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                materials.forEachIndexed { i, m ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = m,
+                            onValueChange = { updateMaterial(i, it) },
+                            placeholder = { Text(stringResource(R.string.editor_material_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { removeMaterial(i) }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.editor_remove_cd),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { addMaterial() }) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.padding(start = 4.dp))
+                    Text(stringResource(R.string.editor_add_material))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.editor_steps_heading),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
@@ -206,7 +275,7 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                Text("Add step")
+                Text(stringResource(R.string.editor_add_step))
             }
         }
     }
@@ -214,16 +283,18 @@ fun EditorScreen(appVm: AppViewModel, protocolId: String?) {
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard changes?") },
-            text = { Text("Your edits to this protocol have not been saved.") },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_text)) },
             confirmButton = {
                 Button(onClick = {
                     confirmDiscard = false
-                    appVm.openHome()
-                }) { Text("Discard") }
+                    appVm.back()
+                }) { Text(stringResource(R.string.editor_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") }
+                TextButton(onClick = { confirmDiscard = false }) {
+                    Text(stringResource(R.string.editor_keep_editing))
+                }
             }
         )
     }
@@ -246,26 +317,35 @@ private fun StepEditorCard(
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Step ${index + 1}",
+                    stringResource(R.string.editor_step_label, index + 1),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onMoveUp, enabled = index > 0) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up")
+                    Icon(
+                        Icons.Filled.KeyboardArrowUp,
+                        contentDescription = stringResource(R.string.editor_move_up_cd)
+                    )
                 }
                 IconButton(onClick = onMoveDown, enabled = index < total - 1) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down")
+                    Icon(
+                        Icons.Filled.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.editor_move_down_cd)
+                    )
                 }
                 IconButton(onClick = onRemove) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Remove step")
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.editor_remove_cd)
+                    )
                 }
             }
             OutlinedTextField(
                 value = draft.title,
                 onValueChange = { onChange(draft.copy(title = it)) },
-                label = { Text("Step name") },
+                label = { Text(stringResource(R.string.editor_step_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -277,7 +357,7 @@ private fun StepEditorCard(
                 OutlinedTextField(
                     value = draft.value,
                     onValueChange = { v -> onChange(draft.copy(value = sanitizeDuration(v))) },
-                    label = { Text("Duration") },
+                    label = { Text(stringResource(R.string.editor_duration)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f)
@@ -285,17 +365,17 @@ private fun StepEditorCard(
                 FilterChip(
                     selected = draft.unit == DurationUnit.MIN,
                     onClick = { onChange(draft.copy(unit = DurationUnit.MIN)) },
-                    label = { Text("min") }
+                    label = { Text(stringResource(R.string.editor_min)) }
                 )
                 FilterChip(
                     selected = draft.unit == DurationUnit.SEC,
                     onClick = { onChange(draft.copy(unit = DurationUnit.SEC)) },
-                    label = { Text("sec") }
+                    label = { Text(stringResource(R.string.editor_sec)) }
                 )
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "= ${draftSeconds(draft)} seconds",
+                stringResource(R.string.editor_equals_seconds, draftSeconds(draft)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp)
@@ -304,7 +384,7 @@ private fun StepEditorCard(
             OutlinedTextField(
                 value = draft.detail,
                 onValueChange = { onChange(draft.copy(detail = it)) },
-                label = { Text("Spoken instructions (read aloud)") },
+                label = { Text(stringResource(R.string.editor_spoken_label)) },
                 minLines = 2,
                 maxLines = 5,
                 modifier = Modifier.fillMaxWidth()

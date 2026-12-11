@@ -5,6 +5,58 @@ The format follows Keep a Changelog; the project uses Semantic Versioning.
 
 ## Unreleased
 
+## 1.4.0
+
+### Added
+
+- **Run History (F-1)** — every completed or stopped protocol run is recorded
+  automatically: protocol name snapshot, date, planned vs. active time (pauses
+  excluded), completed/skipped steps and status. The new History screen (clock
+  icon in the home top bar) lists runs newest-first with a detail dialog,
+  per-run delete and a guarded "Clear all". History is kept until the user
+  clears it. The share action exports the whole history as CSV
+  (`date,protocol,status,planned_min,actual_min,notes`) through the Android
+  share sheet.
+- **Voice notes (F-2)** — during a run, saying "note …", "make a note …",
+  "take a note …", "add a note …" (or "یادداشت …") captures everything after
+  the trigger as a free-text note anchored to the current step. Notes are
+  buffered during the run, stored in the run record at the end and shown in
+  the history; the mic banner flashes a "Note saved" confirmation (voice
+  confirmation with TTS on, a short beep with TTS off).
+- **Materials checklist (F-3)** — protocols can now carry a materials list
+  (editable in the protocol editor). Starting a protocol with materials opens
+  a pre-run checklist with ephemeral check marks, a live counter, Skip and an
+  always-available Start button; the checklist reminds but never blocks. All
+  five Open-Protocol library protocols now ship with materials arrays.
+- **Quick timers (F-4)** — a new Timers screen (timer icon in the home top
+  bar) with four editable presets (Centrifuge 5:00, Quick spin 0:30, Water
+  bath 15:00, Incubation 10:00; add/edit/delete freely). One timer at a time
+  with pause/resume/restart, a repeating completion alarm with "Stop alarm",
+  and the same voice commands as a run (pause, resume, time left, stop).
+  Quick timers intentionally never write into the Run History.
+- **Farsi (F-5)** — full Persian localization: every screen translated
+  (values-fa), RTL layout via `supportsRtl`, and a Language setting (System /
+  English / فارسی) in the app settings. The recognizer runs with `fa-IR` when
+  the app language is Persian and understands بعدی، توقف موقت، ادامه، تکرار،
+  چقدر مانده، یادداشت and the explicit stop forms پایان / متوقف کن / قطع کن.
+  Per design, the bare word "توقف" pauses (an accidental stop aborts the run)
+  — stopping requires an explicit verb form. Announcements are spoken in
+  Persian when the device has Persian TTS data and fall back to English
+  (with a settings hint) otherwise. Both languages stay active at once, so
+  English commands keep working in the Farsi UI.
+
+### Fixed
+
+- **Back gesture exited the app** — the gesture (or back button) quit the app
+  from screens like Protocol library instead of navigating back. Navigation
+  now runs through a back stack with a top-level `BackHandler`: back always
+  moves inside the app (Library → Home, Editor → discard check → Home,
+  Checklist/Timers/History → Home), and Home remains the root.
+
+### Changed
+
+- versionCode 9, versionName 1.4.0.
+
 ## 1.3.0
 
 ### Added

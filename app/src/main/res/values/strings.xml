@@ -1,3 +1,207 @@
 <resources>
     <string name="app_name">Lab Assist</string>
+
+    <!-- Home -->
+    <string name="home_title">Lab Assist</string>
+    <string name="home_your_protocols">Your protocols</string>
+    <string name="home_settings_cd">Settings</string>
+    <string name="home_history_cd">Run history</string>
+    <string name="home_timers_cd">Quick timers</string>
+    <string name="home_library_fab">Protocol library</string>
+    <string name="home_new_protocol">New protocol</string>
+    <string name="home_card_subtitle">%1$d steps · %2$d min · tap to start</string>
+    <string name="home_more">+%1$d more</string>
+    <string name="home_edit_cd">Edit</string>
+    <string name="home_delete_cd">Delete</string>
+    <string name="home_delete_title">Delete protocol?</string>
+    <string name="home_delete_text">“%1$s” and all its steps will be removed from this device.</string>
+    <string name="home_delete_confirm">Delete</string>
+    <string name="home_cancel">Cancel</string>
+    <string name="home_backup_saved">Backup saved</string>
+    <string name="home_backup_failed">Could not save backup</string>
+    <string name="home_imported_n">Imported %1$d protocols</string>
+    <string name="home_import_failed">Could not read that file</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_done">Done</string>
+    <string name="settings_tts_label">Spoken announcements (TTS)</string>
+    <string name="settings_tts_subtitle">Reads each step and time callouts aloud</string>
+    <string name="settings_dark_label">Dark theme</string>
+    <string name="settings_dark_subtitle">Easier on the eyes at a dim bench</string>
+    <string name="settings_language_label">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_fa">فارسی</string>
+    <string name="settings_fa_voice_hint">If your device has no Persian voice, spoken announcements stay in English.</string>
+    <string name="settings_mic_delay">Microphone re-listen delay</string>
+    <string name="settings_mic_fast">Fast 0.4 s</string>
+    <string name="settings_mic_balanced">Balanced 0.9 s</string>
+    <string name="settings_mic_relaxed">Relaxed 2 s</string>
+    <string name="settings_mic_help">How quickly the mic listens again after each recognition session ends. Fast catches more speech between sessions; relaxed makes the periodic mic on/off blink less frequent.</string>
+    <string name="settings_backup_title">Backup &amp; restore</string>
+    <string name="settings_export">Export all protocols (JSON)</string>
+    <string name="settings_import">Import from backup file</string>
+    <string name="settings_import_note">Import replaces the current library with the contents of the backup file.</string>
+    <string name="settings_developer">Developer: FarazTech</string>
+    <string name="settings_version">Version %1$s</string>
+
+    <!-- Editor -->
+    <string name="editor_new_title">New protocol</string>
+    <string name="editor_edit_title">Edit protocol</string>
+    <string name="editor_save">Save</string>
+    <string name="editor_back_cd">Back</string>
+    <string name="editor_name_label">Protocol name</string>
+    <string name="editor_steps_heading">Steps — each step gets its own countdown timer</string>
+    <string name="editor_materials_heading">Materials — shown as a checklist before the run</string>
+    <string name="editor_material_hint">e.g. PBS, trypan blue, T25 flask</string>
+    <string name="editor_add_material">Add material</string>
+    <string name="editor_step_label">Step %1$d</string>
+    <string name="editor_step_name">Step name</string>
+    <string name="editor_duration">Duration</string>
+    <string name="editor_min">min</string>
+    <string name="editor_sec">sec</string>
+    <string name="editor_equals_seconds">= %1$d seconds</string>
+    <string name="editor_spoken_label">Spoken instructions (read aloud)</string>
+    <string name="editor_add_step">Add step</string>
+    <string name="editor_move_up_cd">Move up</string>
+    <string name="editor_move_down_cd">Move down</string>
+    <string name="editor_remove_cd">Remove step</string>
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard_text">Your edits to this protocol have not been saved.</string>
+    <string name="editor_discard">Discard</string>
+    <string name="editor_keep_editing">Keep editing</string>
+
+    <!-- Library -->
+    <string name="library_title">Protocol library</string>
+    <string name="library_back_cd">Back</string>
+    <string name="library_refresh_cd">Refresh</string>
+    <string name="library_subtitle">Ready-made protocols from %1$s — tap Add to copy one into your own library.</string>
+    <string name="library_add">Add</string>
+    <string name="library_added">Added</string>
+    <string name="library_added_toast">Added “%1$s” to your protocols</string>
+    <string name="library_skipped">%1$d file(s) in the repository could not be read and were hidden.</string>
+    <string name="library_card_subtitle">%1$d steps · %2$d min · %3$s</string>
+    <string name="library_more">+%1$d more</string>
+    <string name="library_retry">Retry</string>
+    <string name="library_empty_repo">The Open-Protocol repository is empty or not reachable yet. Protocol files will appear here as soon as they are published.</string>
+    <string name="library_empty_none">No protocols are published in the library yet. Check back soon or add one to the repository.</string>
+    <string name="library_err_rate">GitHub\'s anonymous request limit for this network was reached. Please try again in about an hour.</string>
+    <string name="library_err_http">GitHub answered with HTTP %1$d. Please try again later.</string>
+    <string name="library_err_listing">Could not read the library listing from GitHub.</string>
+    <string name="library_err_offline">No internet connection. Check Wi-Fi or mobile data and try again.</string>
+    <string name="library_err_timeout">GitHub took too long to answer. Check the connection and try again.</string>
+    <string name="library_err_network">Could not reach GitHub. Check the connection and try again.</string>
+    <string name="library_err_unexpected">Something went wrong while loading the library. Please try again.</string>
+    <string name="library_err_none_readable">Found %1$d library file(s), but none of them could be read as a protocol.</string>
+
+    <!-- Checklist -->
+    <string name="checklist_title">Materials checklist</string>
+    <string name="checklist_subtitle">Check what you have ready for “%1$s”.</string>
+    <string name="checklist_start">Start run</string>
+    <string name="checklist_skip">Skip checklist</string>
+
+    <!-- Run -->
+    <string name="run_step_counter">Step %1$d of %2$d</string>
+    <string name="run_menu_cd">Menu</string>
+    <string name="run_menu_pause">Pause</string>
+    <string name="run_menu_resume">Resume</string>
+    <string name="run_menu_skip">Skip to next step</string>
+    <string name="run_menu_stop">Stop protocol</string>
+    <string name="run_step_complete">STEP COMPLETE</string>
+    <string name="run_chip_step_complete">STEP COMPLETE — NEXT STEP STARTS</string>
+    <string name="run_chip_paused">PAUSED — SAY “RESUME”</string>
+    <string name="run_chip_running">RUNNING</string>
+    <string name="run_btn_pause">Pause</string>
+    <string name="run_btn_resume">Resume</string>
+    <string name="run_btn_skip">Skip</string>
+    <string name="run_btn_repeat">Repeat</string>
+    <string name="run_btn_stop">Stop</string>
+    <string name="run_help_bar">Voice commands — say the whole phrase</string>
+    <string name="run_help_title">Voice commands</string>
+    <string name="run_help_next">Next</string>
+    <string name="run_help_next_phrases">next · next step · next one · next up · skip · skip step · skip this step · skip it · go on · move on</string>
+    <string name="run_help_pause">Pause</string>
+    <string name="run_help_pause_phrases">pause · paused · wait · hold on · hold it · freeze · wait a second · wait a moment</string>
+    <string name="run_help_resume">Resume</string>
+    <string name="run_help_resume_phrases">resume · unpause · continue · carry on · go ahead</string>
+    <string name="run_help_repeat">Repeat</string>
+    <string name="run_help_repeat_phrases">repeat · repeat step · say again · say that again · what step</string>
+    <string name="run_help_time">Time</string>
+    <string name="run_help_time_phrases">time left · time remaining · how long · how much time · how much longer</string>
+    <string name="run_help_stop">Stop</string>
+    <string name="run_help_stop_phrases">stop · stop run · stop protocol · stop timer · stop everything · end run · end protocol · abort</string>
+    <string name="run_help_note">Note</string>
+    <string name="run_help_note_phrases">“note …” — everything you say after “note” is saved as a note for this step</string>
+    <string name="run_help_fillers">Fillers and mishearings work too: “okay pause”, “can you pause”, “paws”, “paused”…</string>
+    <string name="run_help_close">Got it</string>
+    <string name="run_mic_error">Microphone error</string>
+    <string name="run_tap_retry">tap to retry</string>
+    <string name="run_mic_speaking">Speaking — mic is muted during the announcement</string>
+    <string name="run_mic_listening">Listening — say a command</string>
+    <string name="run_mic_starting">Starting microphone…</string>
+    <string name="run_heard">Heard: “%1$s”</string>
+    <string name="run_note_saved">Note saved</string>
+    <string name="run_notes_count">%1$d notes</string>
+    <string name="run_result_complete_title">Protocol complete</string>
+    <string name="run_result_stopped_title">Protocol stopped</string>
+    <string name="run_result_complete_text">All %1$d steps done — %2$d min total.</string>
+    <string name="run_result_stopped_text">Stopped at step %1$d of %2$d.</string>
+    <string name="run_result_back">Back</string>
+    <string name="run_result_again">Run again</string>
+    <string name="run_perm_title">Microphone access needed</string>
+    <string name="run_perm_text">Lab Assist is voice-controlled so you can keep both hands on your work. It listens only while a protocol is running and understands: next, pause, resume, repeat, time left and stop.</string>
+    <string name="run_perm_allow">Allow microphone</string>
+    <string name="run_perm_open_settings">Open app settings</string>
+    <string name="run_perm_back">Back to protocols</string>
+
+    <!-- History -->
+    <string name="history_title">Run history</string>
+    <string name="history_back_cd">Back</string>
+    <string name="history_export_cd">Export CSV</string>
+    <string name="history_clear_cd">Clear all</string>
+    <string name="history_empty">No runs yet. Every completed or stopped protocol run is recorded here automatically.</string>
+    <string name="history_clear_title">Clear run history?</string>
+    <string name="history_clear_text">All run records and their voice notes will be deleted from this device.</string>
+    <string name="history_clear_confirm">Clear all</string>
+    <string name="history_status_completed">Completed</string>
+    <string name="history_status_stopped">Stopped</string>
+    <string name="history_card_time">%1$s of %2$s</string>
+    <string name="history_card_skipped">%1$d skipped</string>
+    <string name="history_detail_title">Run details</string>
+    <string name="history_detail_planned">Planned: %1$s</string>
+    <string name="history_detail_actual">Active time: %1$s</string>
+    <string name="history_detail_steps">Steps completed: %1$d of %2$d</string>
+    <string name="history_detail_skipped">Skipped: %1$s</string>
+    <string name="history_detail_no_skipped">No steps were skipped</string>
+    <string name="history_notes_heading">Voice notes</string>
+    <string name="history_note_line">%1$s · %2$s</string>
+    <string name="history_no_notes">No voice notes in this run</string>
+    <string name="history_close">Close</string>
+    <string name="history_delete_run">Delete this run</string>
+    <string name="history_export_saved">CSV exported</string>
+    <string name="history_export_failed">Could not export CSV</string>
+
+    <!-- Timers -->
+    <string name="timers_title">Quick timers</string>
+    <string name="timers_back_cd">Back</string>
+    <string name="timers_start_cd">Start</string>
+    <string name="timers_edit_cd">Edit</string>
+    <string name="timers_delete_cd">Delete</string>
+    <string name="timers_add">Add preset</string>
+    <string name="timers_hint">One-tap lab timers. They do not write into the run history.</string>
+    <string name="timers_voice_hint">Voice works here too: pause · resume · time left · stop</string>
+    <string name="timers_dialog_label">Label</string>
+    <string name="timers_dialog_minutes">Minutes</string>
+    <string name="timers_dialog_seconds">Seconds</string>
+    <string name="timers_dialog_save">Save</string>
+    <string name="timers_dialog_cancel">Cancel</string>
+    <string name="timers_delete_title">Delete preset?</string>
+    <string name="timers_delete_text">“%1$s” will be removed from the presets.</string>
+    <string name="timers_delete_confirm">Delete</string>
+    <string name="timers_done_label">TIMER DONE</string>
+    <string name="timers_btn_stop_alarm">Stop alarm</string>
+    <string name="timers_btn_restart">Restart</string>
+    <string name="timers_btn_close">Close</string>
+    <string name="timers_invalid_input">Enter a label and a duration above 0 seconds.</string>
 </resources>

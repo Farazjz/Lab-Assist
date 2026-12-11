@@ -84,3 +84,20 @@ Voice-controlled lab protocol timer — v1.3.0 Open-Protocol library fetch
   says never to commit keystores. Keep as-is for this personal app, or move
   to GitHub Secrets (`KEYSTORE_BASE64` + workflow decode step)?
 
+
+## 1.4.0 (2026-12-11)
+
+- Implemented all five approved features from the v1.4.0 plan: Run History
+  (`RunsRepository` + `HistoryScreen`, CSV export via share sheet), Voice
+  Notes (prefix capture + buffered into the run record), Materials Checklist
+  (`Protocol.materials` + `ChecklistScreen`, ephemeral ticks), Quick Timers
+  (`TimerViewModel` + `TimersScreen`, presets in `SettingsStore`) and Farsi
+  (values-fa, RTL, fa-IR recognizer, Persian announcements with English TTS
+  fallback, `AppLang` setting).
+- Fixed the back gesture: navigation runs through a back stack + top-level
+  `BackHandler`, so back never exits the app from Library/History/Timers/
+  Checklist/Editor; Home stays the root.
+- Open-Protocol library JSONs gained materials arrays (11/8/10/12/10 lines).
+- Parser verified with a 45-case harness (English + Persian + echo gates).
+- Release: tag `v1.4.0` (versionCode 9), built locally as
+  `LabAssist-v1.4.0.apk` and via GitHub Actions on tag push.

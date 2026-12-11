@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.farazjz.labassist.AppViewModel
+import com.farazjz.labassist.R
 import com.farazjz.labassist.data.Protocol
 import com.farazjz.labassist.run.RunPhase
 import com.farazjz.labassist.run.RunViewModel
@@ -96,11 +98,12 @@ fun RunScreen(appVm: AppViewModel, protocolId: String) {
 
     LaunchedEffect(micGranted, protocolId) {
         if (micGranted && vm.phase == RunPhase.IDLE) {
-            vm.attach(appVm.repo)
+            vm.attach(appVm.repo, appVm.runsRepo)
             vm.start(protocolId)
         }
     }
 
+    // The run screen is a navigation root: back always leaves to Home.
     BackHandler { appVm.openHome() }
 
     DisposableEffect(Unit) {
@@ -144,33 +147,36 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "Step ${vm.stepIndex + 1} of ${p.steps.size}",
+                        stringResource(R.string.run_step_counter, vm.stepIndex + 1, p.steps.size),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.run_menu_cd)
+                        )
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("Pause") },
+                            text = { Text(stringResource(R.string.run_menu_pause)) },
                             onClick = { menuOpen = false; vm.pause() },
                             enabled = vm.phase == RunPhase.RUNNING
                         )
                         DropdownMenuItem(
-                            text = { Text("Resume") },
+                            text = { Text(stringResource(R.string.run_menu_resume)) },
                             onClick = { menuOpen = false; vm.resume() },
                             enabled = vm.phase == RunPhase.PAUSED
                         )
                         DropdownMenuItem(
-                            text = { Text("Skip to next step") },
+                            text = { Text(stringResource(R.string.run_menu_skip)) },
                             onClick = { menuOpen = false; vm.next() },
                             enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED
                         )
                         DropdownMenuItem(
-                            text = { Text("Stop protocol") },
+                            text = { Text(stringResource(R.string.run_menu_stop)) },
                             onClick = { menuOpen = false; vm.stopRun() },
                             enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED
                         )
@@ -224,7 +230,7 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
                     Spacer(Modifier.weight(1f))
                     if (vm.alarmRinging) {
                         Text(
-                            "STEP COMPLETE",
+                            stringResource(R.string.run_step_complete),
                             color = MaterialTheme.colorScheme.error,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelLarge
@@ -266,27 +272,47 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
                         onClick = { vm.resume() },
                         contentPadding = ControlButtonPadding,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Resume", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                    ) {
+                        Text(
+                            stringResource(R.string.run_btn_resume),
+                            fontSize = 13.sp, maxLines = 1, softWrap = false
+                        )
+                    }
                 } else {
                     Button(
                         onClick = { vm.pause() },
                         enabled = vm.phase == RunPhase.RUNNING,
                         contentPadding = ControlButtonPadding,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Pause", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                    ) {
+                        Text(
+                            stringResource(R.string.run_btn_pause),
+                            fontSize = 13.sp, maxLines = 1, softWrap = false
+                        )
+                    }
                 }
                 OutlinedButton(
                     onClick = { vm.next() },
                     enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
                     contentPadding = ControlButtonPadding,
                     modifier = Modifier.weight(1f)
-                ) { Text("Skip", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                ) {
+                    Text(
+                        stringResource(R.string.run_btn_skip),
+                        fontSize = 13.sp, maxLines = 1, softWrap = false
+                    )
+                }
                 OutlinedButton(
                     onClick = { vm.repeatStep() },
                     enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
                     contentPadding = ControlButtonPadding,
                     modifier = Modifier.weight(1f)
-                ) { Text("Repeat", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                ) {
+                    Text(
+                        stringResource(R.string.run_btn_repeat),
+                        fontSize = 13.sp, maxLines = 1, softWrap = false
+                    )
+                }
                 OutlinedButton(
                     onClick = { vm.stopRun() },
                     enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
@@ -295,7 +321,12 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
                         contentColor = MaterialTheme.colorScheme.error
                     ),
                     modifier = Modifier.weight(1f)
-                ) { Text("Stop", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                ) {
+                    Text(
+                        stringResource(R.string.run_btn_stop),
+                        fontSize = 13.sp, maxLines = 1, softWrap = false
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -319,7 +350,7 @@ private fun CommandHelpBar() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            "Voice commands — say the whole phrase",
+            stringResource(R.string.run_help_bar),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
@@ -344,10 +375,12 @@ private fun CommandHelpBar() {
     if (showHelp) {
         AlertDialog(
             onDismissRequest = { showHelp = false },
-            title = { Text("Voice commands") },
+            title = { Text(stringResource(R.string.run_help_title)) },
             text = { CommandHelpList() },
             confirmButton = {
-                TextButton(onClick = { showHelp = false }) { Text("Got it") }
+                TextButton(onClick = { showHelp = false }) {
+                    Text(stringResource(R.string.run_help_close))
+                }
             }
         )
     }
@@ -356,15 +389,37 @@ private fun CommandHelpBar() {
 @Composable
 private fun CommandHelpList() {
     Column {
-        CommandHelpLine("Next", "next · next step · next one · next up · skip · skip step · skip this step · skip it · go on · move on")
-        CommandHelpLine("Pause", "pause · paused · wait · hold on · hold it · freeze · wait a second · wait a moment")
-        CommandHelpLine("Resume", "resume · unpause · continue · carry on · go ahead")
-        CommandHelpLine("Repeat", "repeat · repeat step · say again · say that again · what step")
-        CommandHelpLine("Time", "time left · time remaining · how long · how much time · how much longer")
-        CommandHelpLine("Stop", "stop · stop run · stop protocol · stop timer · stop everything · end run · end protocol · abort")
+        CommandHelpLine(
+            stringResource(R.string.run_help_next),
+            stringResource(R.string.run_help_next_phrases)
+        )
+        CommandHelpLine(
+            stringResource(R.string.run_help_pause),
+            stringResource(R.string.run_help_pause_phrases)
+        )
+        CommandHelpLine(
+            stringResource(R.string.run_help_resume),
+            stringResource(R.string.run_help_resume_phrases)
+        )
+        CommandHelpLine(
+            stringResource(R.string.run_help_repeat),
+            stringResource(R.string.run_help_repeat_phrases)
+        )
+        CommandHelpLine(
+            stringResource(R.string.run_help_time),
+            stringResource(R.string.run_help_time_phrases)
+        )
+        CommandHelpLine(
+            stringResource(R.string.run_help_note),
+            stringResource(R.string.run_help_note_phrases)
+        )
+        CommandHelpLine(
+            stringResource(R.string.run_help_stop),
+            stringResource(R.string.run_help_stop_phrases)
+        )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Fillers and mishearings work too: “okay pause”, “can you pause”, “paws”, “paused”…",
+            stringResource(R.string.run_help_fillers),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -396,15 +451,15 @@ private fun PhaseChip(vm: RunViewModel) {
     when {
         vm.alarmRinging -> {
             dotColor = AmberWarn
-            label = "STEP COMPLETE — NEXT STEP STARTS"
+            label = stringResource(R.string.run_chip_step_complete)
         }
         vm.phase == RunPhase.PAUSED -> {
             dotColor = AmberWarn
-            label = "PAUSED — SAY \u201CRESUME\u201D"
+            label = stringResource(R.string.run_chip_paused)
         }
         else -> {
             dotColor = GreenOk
-            label = "RUNNING"
+            label = stringResource(R.string.run_chip_running)
         }
     }
     Row(
@@ -477,47 +532,77 @@ private fun MicBanner(vm: RunViewModel) {
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val pulse = if (vm.listening && !hasError && !vm.micPaused) pulseAlpha() else 1f
-            val dotColor = when {
-                hasError -> MaterialTheme.colorScheme.error
-                vm.micPaused -> AmberWarn
-                vm.listening -> GreenOk.copy(alpha = 0.35f + 0.65f * pulse)
-                else -> OutlineGrey
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val pulse = if (vm.listening && !hasError && !vm.micPaused) pulseAlpha() else 1f
+                val dotColor = when {
+                    hasError -> MaterialTheme.colorScheme.error
+                    vm.micPaused -> AmberWarn
+                    vm.listening -> GreenOk.copy(alpha = 0.35f + 0.65f * pulse)
+                    else -> OutlineGrey
+                }
+                Box(
+                    Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    val status = when {
+                        hasError ->
+                            (vm.micError ?: stringResource(R.string.run_mic_error)) + " — " +
+                                stringResource(R.string.run_tap_retry)
+                        vm.micPaused -> stringResource(R.string.run_mic_speaking)
+                        vm.listening -> stringResource(R.string.run_mic_listening)
+                        else -> stringResource(R.string.run_mic_starting)
+                    }
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (vm.heardText.isNotBlank()) {
+                        Text(
+                            stringResource(R.string.run_heard, vm.heardText),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
-            Box(
-                Modifier
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                val status = when {
-                    hasError -> (vm.micError ?: "Microphone error") + " — tap to retry"
-                    vm.micPaused -> "Speaking — mic is muted during the announcement"
-                    vm.listening -> "Listening — say a command"
-                    else -> "Starting microphone…"
+            // Voice-note confirmation (F-2): the note text flashes here for a
+            // few seconds, with a live note counter next to it.
+            val note = vm.lastNote
+            if (note != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.run_note_saved),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (vm.noteCount > 1) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.run_notes_count, vm.noteCount),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Text(
-                    status,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (vm.heardText.isNotBlank()) {
-                    Text(
-                        "Heard: \u201C${vm.heardText}\u201D",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         }
     }
@@ -541,16 +626,23 @@ private fun ResultOverlay(appVm: AppViewModel, protocolId: String, vm: RunViewMo
             ) {
                 val finished = vm.phase == RunPhase.FINISHED
                 Text(
-                    if (finished) "Protocol complete" else "Protocol stopped",
+                    if (finished) stringResource(R.string.run_result_complete_title)
+                    else stringResource(R.string.run_result_stopped_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     if (finished) {
-                        "All ${p.steps.size} steps done — ${p.totalSeconds / 60} min total."
+                        stringResource(
+                            R.string.run_result_complete_text,
+                            p.steps.size, p.totalSeconds / 60
+                        )
                     } else {
-                        "Stopped at step ${vm.stepIndex + 1} of ${p.steps.size}."
+                        stringResource(
+                            R.string.run_result_stopped_text,
+                            vm.stepIndex + 1, p.steps.size
+                        )
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -558,8 +650,12 @@ private fun ResultOverlay(appVm: AppViewModel, protocolId: String, vm: RunViewMo
                 )
                 Spacer(Modifier.height(22.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = { appVm.openHome() }) { Text("Back") }
-                    Button(onClick = { vm.reset(); vm.start(protocolId) }) { Text("Run again") }
+                    TextButton(onClick = { appVm.openHome() }) {
+                        Text(stringResource(R.string.run_result_back))
+                    }
+                    Button(onClick = { vm.reset(); vm.start(protocolId) }) {
+                        Text(stringResource(R.string.run_result_again))
+                    }
                 }
             }
         }
@@ -592,20 +688,20 @@ private fun PermissionContent(appVm: AppViewModel, launchPerm: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
         Text(
-            "Microphone access needed",
+            stringResource(R.string.run_perm_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "Lab Assist is voice-controlled so you can keep both hands on your work. It listens only while a protocol is running and understands: next, pause, resume, repeat, time left and stop.",
+            stringResource(R.string.run_perm_text),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(26.dp))
-        Button(onClick = launchPerm) { Text("Allow microphone") }
+        Button(onClick = launchPerm) { Text(stringResource(R.string.run_perm_allow)) }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = {
             runCatching {
@@ -616,9 +712,11 @@ private fun PermissionContent(appVm: AppViewModel, launchPerm: () -> Unit) {
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             }
-        }) { Text("Open app settings") }
+        }) { Text(stringResource(R.string.run_perm_open_settings)) }
         Spacer(Modifier.height(16.dp))
-        TextButton(onClick = { appVm.openHome() }) { Text("Back to protocols") }
+        TextButton(onClick = { appVm.openHome() }) {
+            Text(stringResource(R.string.run_perm_back))
+        }
     }
 }
 
