@@ -5,6 +5,29 @@ The format follows Keep a Changelog; the project uses Semantic Versioning.
 
 ## Unreleased
 
+## 1.3.0
+
+### Added
+
+- **Protocol library (Open-Protocol fetch)** — a second floating button on the
+  home screen opens the shared Open-Protocol repository on GitHub
+  (github.com/Farazjz/Open-Protocol). The app lists every `.json` protocol
+  published there as a card (steps, total time, a preview of the first steps
+  and the file name), and one tap on **Add** copies the protocol into your own
+  library with fresh ids and creation time. A protocol whose name already
+  exists locally shows a disabled "Added" button so it cannot be duplicated by
+  accident, and a note lists how many repository files could not be read.
+- Five real cell-culture protocols are published in the Open-Protocol library:
+  Adherent Cell Passaging (T25), Thawing Cryopreserved Cells (Vial Recovery),
+  Cell Counting with Trypan Blue (Hemocytometer), Lipofectamine 3000
+  Transfection (24-well) and Immunofluorescence Staining (Adherent Cells).
+- The fetch is dependency-free (HttpURLConnection + org.json on
+  Dispatchers.IO) and reports no-connection, timeout, GitHub rate limiting,
+  an empty repository and malformed files with clear messages; the top bar has
+  a Refresh button and error states offer Retry.
+- A new "Protocol library" screen with its own back navigation and loading /
+  empty / error / ready states.
+
 ## 1.2.3
 
 ### Fixed

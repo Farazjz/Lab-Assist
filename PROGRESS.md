@@ -2,8 +2,8 @@
 
 ## Current goal
 
-Voice-controlled lab protocol timer — v1.2.3 UI fit, mic chime mute and
-TTS-mic reliability fixes (published).
+Voice-controlled lab protocol timer — v1.3.0 Open-Protocol library fetch
+(feature complete locally; push + release pending GitHub credentials).
 
 ## Done
 
@@ -44,24 +44,38 @@ TTS-mic reliability fixes (published).
   never wrap past the margin; voice command list moved behind a compact
   "?" dialog button; settings delay chips wrap instead of squeezing
   "Relaxed 2 s" into one letter per line. versionCode 7.
+- v1.3.0 (commit + tag created locally this release): "Protocol library"
+  fetch feature — second floating button on Home opens a new Library screen
+  that lists every .json protocol in the public Open-Protocol repository
+  (github.com/Farazjz/Open-Protocol) via the GitHub contents API and copies
+  a chosen protocol into the local library with fresh ids (`addImported`);
+  name-based "Already added" guard, Refresh, loading/empty/error states with
+  Retry; dependency-free HttpURLConnection + org.json on Dispatchers.IO;
+  five real cell-culture protocols (passaging, thawing, counting, Lipofectamine
+  3000 transfection, IF staining) written into the Open-Protocol repository.
+  versionCode 8.
 
 ## In progress
 
-- Nothing; v1.2.3 is shipped and published.
+- Pushing v1.3.0 and publishing the release (blocked, see below).
 
 ## Blocked
 
-- None.
+- No GitHub credentials in this environment (no `GITHUB_TOKEN`, no
+  authenticated `gh`, no stored `~/.git-credentials`), so `git push` to
+  `Farazjz/Lab-Assist`, the initial push of `Farazjz/Open-Protocol`, and the
+  CI release cannot run. Everything is prepared locally: lab-assist commit +
+  tag `v1.3.0`, and a git repo for Open-Protocol with 5 protocol files +
+  README at its root.
 
 ## Next 3 steps
 
-1. Verify v1.2.3 on a physical device: with TTS ON the banner must show
-   "Listening" (never stuck on "Starting microphone…"), no mic chimes between
-   sessions, all four control button labels on one line, "?" opens the
-   command dialog, and "Relaxed 2 s" renders normally in Settings.
-2. Decide whether to migrate signing out of Git into GitHub Secrets
-   (AGENTS.md §3.1 deviation, see Open questions).
-3. Consider per-protocol completion sound choice and more sample protocols.
+1. Push `main` and tag `v1.3.0` to `Farazjz/Lab-Assist` — CI builds the APK
+   and publishes the Release automatically (workflow `build.yml`).
+2. Push the Open-Protocol repository (5 protocol .json files + README at the
+   root of the default branch `main`).
+3. Verify in the app: "Protocol library" lists the 5 protocols and Add copies
+   one into the local library.
 
 ## Open questions
 
@@ -69,3 +83,4 @@ TTS-mic reliability fixes (published).
   documented password so GitHub Actions can sign releases. AGENTS.md §3.1
   says never to commit keystores. Keep as-is for this personal app, or move
   to GitHub Secrets (`KEYSTORE_BASE64` + workflow decode step)?
+

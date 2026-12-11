@@ -12,6 +12,10 @@ voice.
 - **Protocol library** — create, edit, reorder and delete protocols; each
   protocol is a list of steps with name, spoken instructions and a duration
   you can enter in minutes or seconds.
+- **Protocol library (fetch from GitHub)** — besides manual adding, the
+  floating "Protocol library" button lists ready-made protocols published in
+  the shared [Open-Protocol](https://github.com/Farazjz/Open-Protocol)
+  repository; tap **Add** to copy one into your own library with a single tap.
 - **Guided run** — each step announces itself with text-to-speech, shows a
   giant countdown, beeps for about 1.5 s when time is up, and automatically
   starts the next step.
@@ -59,6 +63,9 @@ voice.
    microphone banner (“Listening… / Speaking — mic muted / Heard: …”), a "?"
    button with the complete voice command list, and a ⋮ menu as a backup for
    voice control.
+4. **Protocol library** — cards for every protocol published in the
+   Open-Protocol repository (steps, total time, first steps, file name) with
+   an Add button; a refresh icon re-fetches, connection problems show Retry.
 
 ## Building
 
@@ -81,8 +88,8 @@ every `v*` tag push or manual dispatch and attaches it to a GitHub Release.
 Just push a tag:
 
 ```bash
-git tag v1.2.3
-git push origin v1.2.3
+git tag v1.3.0
+git push origin v1.3.0
 ```
 
 ## Install on your phone
@@ -96,7 +103,8 @@ required (minSdk 26).
 - **Microphone** — voice commands during a run. Nothing is recorded or stored;
   audio goes straight to the device speech recognizer.
 - **Internet** — the stock Android speech recognizer may use Google's cloud
-  service. If your device supports offline recognition, voice works offline
+  service, and the Protocol library fetch downloads the shared protocols from
+  GitHub. If your device supports offline recognition, voice works offline
   too.
 
 ## Notes & limits
@@ -147,7 +155,7 @@ Kotlin, Jetpack Compose (Material 3), AndroidViewModel, SpeechRecognizer,
 TextToSpeech, ToneGenerator completion beep, org.json persistence — no
 third-party dependencies beyond AndroidX, so builds stay fast and reproducible.
 
-Package: `com.farazjz.labassist` · version 1.2.3 · minSdk 26 / targetSdk 34.
+Package: `com.farazjz.labassist` · version 1.3.0 · minSdk 26 / targetSdk 34.
 
 Developer: FarazTech.
 

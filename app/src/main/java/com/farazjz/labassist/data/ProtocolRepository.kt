@@ -4,6 +4,7 @@ import android.app.Application
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.util.UUID
 
 /**
  * Stores all protocols as a JSON file in app-private storage and exposes them
@@ -48,6 +49,21 @@ class ProtocolRepository(app: Application) {
         if (idx >= 0) cur[idx] = p else cur.add(p)
         _protocols.value = cur
         persist()
+    }
+
+    /**
+     * Copies a protocol imported from the Open-Protocol library into the user's
+     * own library as a NEW entry: fresh protocol and step ids and a fresh
+     * creation time, so importing the same library entry twice is safe.
+     */
+    fun addImported(p: Protocol) {
+        save(
+            p.copy(
+                id = UUID.randomUUID().toString(),
+                createdAt = System.currentTimeMillis(),
+                steps = p.steps.map { it.copy(id = UUID.randomUUID().toString()) }
+            )
+        )
     }
 
     fun delete(id: String) {

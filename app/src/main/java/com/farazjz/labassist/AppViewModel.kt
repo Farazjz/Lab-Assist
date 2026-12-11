@@ -9,6 +9,7 @@ sealed class Screen {
     data object Home : Screen()
     data class Editor(val protocolId: String?) : Screen()
     data class Run(val protocolId: String) : Screen()
+    data object Library : Screen()
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -27,5 +28,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRun(protocolId: String) {
         screen.value = Screen.Run(protocolId)
+    }
+
+    fun openLibrary() {
+        screen.value = Screen.Library
     }
 }

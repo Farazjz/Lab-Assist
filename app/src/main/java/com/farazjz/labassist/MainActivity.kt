@@ -21,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.farazjz.labassist.data.SettingsStore
 import com.farazjz.labassist.ui.EditorScreen
 import com.farazjz.labassist.ui.HomeScreen
+import com.farazjz.labassist.ui.LibraryScreen
 import com.farazjz.labassist.ui.RunScreen
 import com.farazjz.labassist.ui.theme.DarkBackground
 import com.farazjz.labassist.ui.theme.LabAssistTheme
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Home -> HomeScreen(appVm)
                         is Screen.Editor -> EditorScreen(appVm, s.protocolId)
                         is Screen.Run -> RunScreen(appVm, s.protocolId)
+                        Screen.Library -> LibraryScreen(appVm)
                     }
                 }
             }

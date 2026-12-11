@@ -114,11 +114,19 @@ fun HomeScreen(appVm: AppViewModel) {
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { appVm.openEditor(null) },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("New protocol") }
-            )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                ExtendedFloatingActionButton(
+                    onClick = { appVm.openLibrary() }
+                ) { Text("Protocol library") }
+                ExtendedFloatingActionButton(
+                    onClick = { appVm.openEditor(null) },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text("New protocol") }
+                )
+            }
         }
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
