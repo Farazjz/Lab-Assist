@@ -5,6 +5,36 @@ The format follows Keep a Changelog; the project uses Semantic Versioning.
 
 ## Unreleased
 
+## 1.2.2
+
+### Added
+
+- Manual control buttons below the timer: Pause/Resume, Skip, Repeat and
+  Stop — the full command set usable with gloved hands or when the microphone
+  cannot hear well. The ⋮ menu keeps working as before.
+- The complete voice command list is now written at the bottom of the run
+  screen (every accepted phrase per command), instead of a single-line hint.
+- Settings dialog: app version, developer credit (FarazTech), and a
+  "Microphone re-listen delay" selector (Fast 0.4 s / Balanced 0.9 s /
+  Relaxed 2 s) so the mic on/off cycling can be tuned manually. The choice
+  is persisted and applied to runs immediately.
+- "wait" is now a pause command, in addition to "pause", "hold on",
+  "wait a second" and "freeze" (it previously had to be part of a longer
+  phrase such as "wait a second").
+
+### Fixed
+
+- With TTS enabled the microphone could not hear commands: the recognizer
+  kept transcribing the app's own voice — announcement after announcement —
+  and a command spoken during or right after an announcement drowned in the
+  echo. The microphone is now suspended while the app speaks and handed back
+  the instant the announcement queue falls silent, so every silence window
+  between announcements is cleanly available for commands.
+- A failed TTS utterance previously left the announcement queue stuck: the
+  engine never reported idle, keeping voice handling blocked. Utterance
+  errors now count as finished, and the "queue fully drained" idle signal
+  only fires when every utterance is done.
+
 ## 1.2.1
 
 ### Fixed

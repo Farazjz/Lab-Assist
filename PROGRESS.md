@@ -2,8 +2,8 @@
 
 ## Current goal
 
-Voice-controlled lab protocol timer — v1.2.1 voice reliability + gentle
-step-completion release (published).
+Voice-controlled lab protocol timer — v1.2.2 controls & TTS-mic fix
+(published).
 
 ## Done
 
@@ -28,10 +28,17 @@ step-completion release (published).
   words (normal step announcements re-open commands after 0.5 s);
   recognizer restart gaps cut to ~0.4 s; looping completion alarm replaced
   by a 1.5 s beep with automatic next-step advance (1.8 s). versionCode 5.
+- v1.2.2 (tag `v1.2.2`, release published via CI): "wait" = pause;
+  manual Pause/Resume/Skip/Repeat/Stop buttons under the timer; complete
+  voice command list at the bottom of the run screen; Settings now show app
+  version + developer (FarazTech) + mic re-listen delay (0.4/0.9/2 s);
+  microphone suspended while TTS speaks and resumed the instant the queue
+  drains (fixes "TTS on = commands never heard"); TTS idle fires only when
+  the whole queue finishes and also on utterance errors. versionCode 6.
 
 ## In progress
 
-- Nothing; v1.2.1 is shipped and published.
+- Nothing; v1.2.2 is shipped and published.
 
 ## Blocked
 
@@ -39,10 +46,10 @@ step-completion release (published).
 
 ## Next 3 steps
 
-1. Verify v1.2.1 on a physical device: "pause" must pause the run (watch the
-   "Heard:" banner to see what the recognizer returned), mic re-arm blink
-   should be barely noticeable, completion beep should be followed by the
-   next step after ~1.8 s without a looping alarm.
+1. Verify v1.2.2 on a physical device: buttons under the timer must work,
+   with TTS ON commands must be heard in the silence right after each
+   announcement, "wait" must pause, Settings must show version/developer and
+   apply the mic delay choice.
 2. Decide whether to migrate signing out of Git into GitHub Secrets
    (AGENTS.md §3.1 deviation, see Open questions).
 3. Consider per-protocol completion sound choice and more sample protocols.

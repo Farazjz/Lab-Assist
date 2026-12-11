@@ -11,8 +11,11 @@ import java.util.Locale
  * Small TextToSpeech wrapper. If [speak] is called before the engine finishes
  * initializing, the text is buffered and spoken once the engine is ready.
  *
- * [onIdle] is invoked on the main thread every time an utterance finishes, so
- * callers can keep their echo guard armed until the app is actually silent.
+ * [onIdle] is invoked on the main thread once EVERY queued utterance has
+ * finished (or errored) — not per utterance — so callers can keep the
+ * microphone suspended for the whole announcement and re-arm it exactly when
+ * the app falls silent. Errors also count as "done": a failed utterance must
+ * never leave the microphone suspended forever.
  */
 class TtsEngine(
     context: Context,
@@ -28,15 +31,24 @@ class TtsEngine(
     @Volatile
     private var pending: String? = null
 
+    /** Utterances queued but not yet finished. Guarded by the main thread. */
+    private var outstanding = 0
+
     private val progressListener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) {}
 
         override fun onDone(utteranceId: String?) {
-            mainHandler.post { onIdle() }
+            mainHandler.post { finishOne() }
         }
 
-        @Suppress("OVERRIDE_DEPRECATION")
-        override fun onError(utteranceId: String?) {}
+        @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+        override fun onError(utteranceId: String?) {
+            mainHandler.post { finishOne() }
+        }
+
+        override fun onError(utteranceId: String?, errorCode: Int) {
+            mainHandler.post { finishOne() }
+        }
     }
 
     init {
@@ -58,7 +70,7 @@ class TtsEngine(
     }
 
     val isSpeaking: Boolean
-        get() = ready && (tts?.isSpeaking ?: false)
+        get() = ready && (outstanding > 0 || (tts?.isSpeaking ?: false))
 
     fun speak(text: String, flush: Boolean = true) {
         if (text.isBlank()) return
@@ -66,6 +78,7 @@ class TtsEngine(
             pending = text
             return
         }
+        outstanding++
         try {
             tts?.speak(
                 text,
@@ -74,7 +87,13 @@ class TtsEngine(
                 "labassist_${System.currentTimeMillis()}"
             )
         } catch (_: Exception) {
+            outstanding--
         }
+    }
+
+    private fun finishOne() {
+        outstanding = (outstanding - 1).coerceAtLeast(0)
+        if (outstanding == 0) onIdle()
     }
 
     fun shutdown() {
@@ -85,5 +104,6 @@ class TtsEngine(
         }
         tts = null
         ready = false
+        outstanding = 0
     }
 }

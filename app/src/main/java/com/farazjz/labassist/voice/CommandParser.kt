@@ -18,10 +18,10 @@ enum class VoiceCommand { NEXT, PAUSE, RESUME, STOP, REPEAT, TIME, UNKNOWN }
  * matches against that list are accepted, which keeps conversation immune
  * while making the command itself land.
  *
- * Risky single words ("wait", "hold", "again", "forward", "advance", "ok",
- * "yes", "no") are intentionally NOT commands. A phrase like "wait a second"
- * or "hold on" is still accepted because it is unmistakably addressed to the
- * app. "stop" is accepted as a whole utterance only and stops immediately.
+ * Risky single words ("hold", "again", "forward", "advance", "ok", "yes",
+ * "no") are intentionally NOT commands. "wait" IS a pause command at the
+ * user's explicit request, as are "hold on", "wait a second" and "freeze".
+ * "stop" is accepted as a whole utterance only and stops immediately.
  */
 object CommandParser {
 
@@ -35,7 +35,7 @@ object CommandParser {
         "pause", "paused", "paus", "pauze", "paws", "pores", "pos", "pors",
         "pods", "pals", "poz", "pozz", "pause timer", "pause the timer",
         "pause step", "pause protocol", "hold on", "hold it", "freeze",
-        "wait a second", "wait a moment"
+        "wait", "wait a second", "wait a moment"
     )
     private val RESUME = setOf(
         "resume", "resumed", "resumes", "rezume", "resume timer", "resume the timer",

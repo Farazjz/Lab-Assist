@@ -124,6 +124,12 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private fun announce(text: String, flush: Boolean = true) {
         if (!SettingsStore.ttsEnabled.value) return
         lastAnnounceRisky = CommandParser.echoGateNeeded(text)
+        // Suspend the microphone while the app talks. Without this the
+        // recognizer transcribes the app's own voice session after session
+        // and a command spoken near an announcement is drowned in echo — the
+        // "TTS on, commands never heard" failure mode. Resuming happens in
+        // the TtsEngine idle callback, the instant the app falls silent.
+        voice?.suspendForSpeech()
         tts?.speak(text, flush)
         ttsGateUntil = System.currentTimeMillis() +
             if (lastAnnounceRisky) TTS_ECHO_GUARD_MS else TTS_SHORT_GUARD_MS
@@ -137,10 +143,12 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         SettingsStore.init(getApplication())
         if (SettingsStore.ttsEnabled.value) {
             tts = TtsEngine(getApplication()) {
-                // The recognizer delivers its final result for an announcement a
-                // moment after the engine reports completion; re-arm the gate
-                // until the app is really silent. Risky announcements keep the
-                // long guard, harmless ones only the short one.
+                // Fires once the WHOLE announcement queue has drained (or
+                // errored). Hand the microphone back immediately — with the
+                // mic suspended during speech there is no echo to guard
+                // against, so only the short trailing window remains — then
+                // re-arm the echo gate if the announcement was risky.
+                voice?.resumeAfterSpeech()
                 ttsGateUntil = System.currentTimeMillis() +
                     if (lastAnnounceRisky) TTS_TAIL_GUARD_MS else TTS_SHORT_GUARD_MS
             }
@@ -148,6 +156,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         voice = VoiceEngine(
             getApplication(),
             viewModelScope,
+            restartDelayMs = { SettingsStore.micRestartMs.value },
             onUtterance = { text -> handleUtterance(text) },
             onHeard = { heardText = it },
             onListeningChange = { listening = it },
@@ -297,6 +306,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
             voice = VoiceEngine(
                 getApplication(),
                 viewModelScope,
+                restartDelayMs = { SettingsStore.micRestartMs.value },
                 onUtterance = { text -> handleUtterance(text) },
                 onHeard = { heardText = it },
                 onListeningChange = { listening = it },
@@ -344,7 +354,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun repeatStep() {
+    fun repeatStep() {
         val p = protocol ?: return
         val s = p.steps.getOrNull(stepIndex) ?: return
         val rem = if (phase == RunPhase.PAUSED) remainingMs else endAt - System.currentTimeMillis()

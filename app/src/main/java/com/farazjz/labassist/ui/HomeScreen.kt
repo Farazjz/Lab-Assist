@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -29,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.farazjz.labassist.AppViewModel
+import com.farazjz.labassist.BuildConfig
 import com.farazjz.labassist.data.Protocol
 import com.farazjz.labassist.data.SettingsStore
 
@@ -160,11 +164,12 @@ fun HomeScreen(appVm: AppViewModel) {
     if (showSettings) {
         val ttsEnabled by SettingsStore.ttsEnabled.collectAsState()
         val darkTheme by SettingsStore.darkTheme.collectAsState()
+        val micRestartMs by SettingsStore.micRestartMs.collectAsState()
         AlertDialog(
             onDismissRequest = { showSettings = false },
             title = { Text("Settings") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     SettingRow(
                         label = "Spoken announcements (TTS)",
                         subtitle = "Reads each step and time callouts aloud",
@@ -176,6 +181,28 @@ fun HomeScreen(appVm: AppViewModel) {
                         subtitle = "Easier on the eyes at a dim bench",
                         checked = darkTheme,
                         onChange = { SettingsStore.setDarkTheme(it) }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Divider()
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Microphone re-listen delay",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MicDelayChip("Fast 0.4 s", 400L, micRestartMs)
+                        MicDelayChip("Balanced 0.9 s", 900L, micRestartMs)
+                        MicDelayChip("Relaxed 2 s", 2_000L, micRestartMs)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "How quickly the mic listens again after each recognition " +
+                            "session ends. Fast catches more speech between sessions; " +
+                            "relaxed makes the periodic mic on/off blink less frequent.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
                     Divider()
@@ -201,6 +228,18 @@ fun HomeScreen(appVm: AppViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(10.dp))
+                    Divider()
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Developer: FarazTech",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "Version ${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {
@@ -208,6 +247,15 @@ fun HomeScreen(appVm: AppViewModel) {
             }
         )
     }
+}
+
+@Composable
+private fun MicDelayChip(label: String, value: Long, current: Long) {
+    FilterChip(
+        selected = current == value,
+        onClick = { SettingsStore.setMicRestartMs(value) },
+        label = { Text(label) }
+    )
 }
 
 @Composable

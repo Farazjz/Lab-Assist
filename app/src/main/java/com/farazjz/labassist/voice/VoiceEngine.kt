@@ -17,9 +17,13 @@ import kotlinx.coroutines.launch
  * is how Android's recognizer is designed and there is no supported way to
  * keep one session alive without also delaying every command result by
  * seconds. The engine therefore restarts immediately: the microphone is
- * effectively always on, with a sub-second re-arm between sessions. All
- * callbacks run on the main thread (SpeechRecognizer requirement), so the
- * scope passed in should be a Main-dispatcher scope such as viewModelScope.
+ * effectively always on, with a sub-second re-arm between sessions. The
+ * re-arm delay is user-selectable (see [restartDelayMs]).
+ *
+ * While the app itself speaks (TTS), the microphone is SUSPENDED via
+ * [suspendForSpeech] / [resumeAfterSpeech]: the recognizer would otherwise
+ * burn session after session transcribing the app's own voice, and a command
+ * spoken over the announcement could never be separated from the echo.
  *
  * Two guards keep phantom results from firing commands:
  *  - A result only counts as a command if the CURRENT session actually heard
@@ -32,6 +36,7 @@ import kotlinx.coroutines.launch
 class VoiceEngine(
     private val context: Context,
     private val scope: CoroutineScope,
+    private val restartDelayMs: () -> Long,
     private val onUtterance: (String) -> Unit,
     private val onHeard: (String) -> Unit,
     private val onListeningChange: (Boolean) -> Unit,
@@ -47,6 +52,8 @@ class VoiceEngine(
     private var speechSeen = false
     private var lastText: String? = null
     private var lastTextAt = 0L
+    @Volatile
+    private var suspended = false
     private val isAvailable = SpeechRecognizer.isRecognitionAvailable(context)
 
     private val listener = object : RecognitionListener {
@@ -84,8 +91,8 @@ class VoiceEngine(
                 }
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                     // Quiet microphone: the session simply ended, listen again
-                    // with the shortest gap that avoids ERROR_RECOGNIZER_BUSY.
-                    scheduleRestart(400)
+                    // after the user-selected delay.
+                    scheduleRestart(restartDelayMs())
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
                     if (registerHardFailure()) scheduleRestart(2_000)
                 else ->
@@ -105,7 +112,7 @@ class VoiceEngine(
                 onHeard(text)
                 if (speechSeen) onUtterance(text)
             }
-            if (active) scheduleRestart(400)
+            if (active) scheduleRestart(restartDelayMs())
         }
 
         override fun onPartialResults(partialResults: Bundle?) {}
@@ -125,19 +132,32 @@ class VoiceEngine(
         speechSeen = false
         lastText = null
         lastTextAt = 0L
+        suspended = false
         try {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            ensureRecognizer()
         } catch (e: Exception) {
             onErrorMsg("Could not start the microphone: ${e.message}")
             active = false
             return
         }
-        recognizer?.setRecognitionListener(listener)
         startInternal()
     }
 
+    private fun ensureRecognizer() {
+        if (recognizer == null) {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            recognizer?.setRecognitionListener(listener)
+        }
+    }
+
     private fun startInternal() {
-        if (!active) return
+        if (!active || suspended) return
+        try {
+            ensureRecognizer()
+        } catch (e: Exception) {
+            if (registerHardFailure()) scheduleRestart(1_000)
+            return
+        }
         val r = recognizer ?: return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -150,6 +170,33 @@ class VoiceEngine(
         } catch (_: Exception) {
             if (registerHardFailure()) scheduleRestart(1_000)
         }
+    }
+
+    /**
+     * Releases the microphone while the app's TTS voice is speaking. Without
+     * this the recognizer transcribes the app's own announcements session
+     * after session, and a command spoken near an announcement is drowned in
+     * the echo. Calling this before speaking keeps the mic free the instant
+     * the announcement ends.
+     */
+    fun suspendForSpeech() {
+        if (!active || suspended) return
+        suspended = true
+        restartJob?.cancel()
+        restartJob = null
+        try {
+            recognizer?.stopListening()
+            recognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        recognizer = null
+    }
+
+    /** Hands the microphone back after the app finished talking. */
+    fun resumeAfterSpeech() {
+        if (!active || !suspended) return
+        suspended = false
+        startInternal()
     }
 
     /** True if the result is a fast repeat of the previous one (a replay). */
@@ -193,6 +240,7 @@ class VoiceEngine(
 
     fun stop() {
         active = false
+        suspended = false
         restartJob?.cancel()
         restartJob = null
         if (listeningNotified) {

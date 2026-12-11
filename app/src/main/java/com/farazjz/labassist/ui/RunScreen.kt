@@ -20,6 +20,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +34,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -249,20 +252,99 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
                 }
             }
             Spacer(Modifier.height(12.dp))
+
+            // Manual controls — usable with gloved hands or when the mic
+            // cannot hear well. Same actions as the voice commands.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (vm.phase == RunPhase.PAUSED) {
+                    Button(
+                        onClick = { vm.resume() },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Resume") }
+                } else {
+                    Button(
+                        onClick = { vm.pause() },
+                        enabled = vm.phase == RunPhase.RUNNING,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Pause") }
+                }
+                OutlinedButton(
+                    onClick = { vm.next() },
+                    enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Skip") }
+                OutlinedButton(
+                    onClick = { vm.repeatStep() },
+                    enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Repeat") }
+                OutlinedButton(
+                    onClick = { vm.stopRun() },
+                    enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) { Text("Stop") }
+            }
+
+            Spacer(Modifier.height(10.dp))
             MicBanner(vm)
             Spacer(Modifier.height(10.dp))
-            Text(
-                "Voice: \u201Cnext\u201D \u00B7 \u201Cpause\u201D \u00B7 \u201Cresume\u201D \u00B7 \u201Crepeat\u201D \u00B7 \u201Ctime left\u201D \u00B7 \u201Cstop\u201D",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            CommandHelp()
         }
 
         if (vm.phase == RunPhase.FINISHED || vm.phase == RunPhase.STOPPED) {
             ResultOverlay(appVm, protocolId, vm, p)
         }
+    }
+}
+
+/** The complete list of phrases the recognizer accepts, per command. */
+@Composable
+private fun CommandHelp() {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "Voice commands — say the whole phrase:",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.height(4.dp))
+        CommandHelpLine("Next", "next · next step · next one · next up · skip · skip step · skip this step · skip it · go on · move on")
+        CommandHelpLine("Pause", "pause · paused · wait · hold on · hold it · freeze · wait a second · wait a moment")
+        CommandHelpLine("Resume", "resume · unpause · continue · carry on · go ahead")
+        CommandHelpLine("Repeat", "repeat · repeat step · say again · say that again · what step")
+        CommandHelpLine("Time", "time left · time remaining · how long · how much time · how much longer")
+        CommandHelpLine("Stop", "stop · stop run · stop protocol · stop timer · stop everything · end run · end protocol · abort")
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Fillers and mishearings work too: “okay pause”, “can you pause”, “paws”, “paused”…",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun CommandHelpLine(label: String, phrases: String) {
+    Row {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.width(58.dp)
+        )
+        Text(
+            phrases,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
