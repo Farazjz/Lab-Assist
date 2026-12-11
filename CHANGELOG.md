@@ -5,6 +5,39 @@ The format follows Keep a Changelog; the project uses Semantic Versioning.
 
 ## Unreleased
 
+## 1.2.3
+
+### Fixed
+
+- With TTS enabled the microphone got stuck on "Starting microphone…" for the
+  whole run. Two root causes, both fixed: the mic was suspended while the TTS
+  engine was still initializing (before it ever became ready), and a
+  recognizer recreated right after being destroyed accepted
+  `startListening()` silently without ever starting. The mic is now suspended
+  only when the announcement actually begins to play, a fresh recognizer is
+  given a moment to bind before starting, and a ready-watchdog tears down and
+  rebuilds a recognizer that neither became ready nor reported an error, so
+  the microphone can no longer wedge permanently.
+- The mic on/off chimes are muted. The recognizer plays a start-of-session
+  sound every time it (re)starts — every few seconds on every device — which
+  made continuous listening feel like beeping at the bench. The media stream
+  is muted while the recognizer listens and unmuted for the app's own sounds
+  (completion beep, spoken announcements), so the chimes are gone without
+  touching the announcement volume.
+- The Pause/Repeat/Stop buttons could wrap their labels mid-word ("Paus e",
+  "Repe at") past the button edge on narrow screens. Buttons now use tight
+  padding and one-line labels, so Pause, Resume, Skip, Repeat and Stop always
+  fit.
+
+### Changed
+
+- The voice command list no longer takes a third of the run screen. A compact
+  "?" button next to "Voice commands — say the whole phrase" opens the full
+  phrase list in a dialog; the banner also shows "Speaking — mic is muted
+  during the announcement" while the app is talking.
+- The settings "Microphone re-listen delay" chips now wrap onto a second line
+  instead of squeezing "Relaxed 2 s" into one letter per line.
+
 ## 1.2.2
 
 ### Added

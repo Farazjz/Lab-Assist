@@ -2,8 +2,8 @@
 
 ## Current goal
 
-Voice-controlled lab protocol timer — v1.2.2 controls & TTS-mic fix
-(published).
+Voice-controlled lab protocol timer — v1.2.3 UI fit, mic chime mute and
+TTS-mic reliability fixes (published).
 
 ## Done
 
@@ -35,10 +35,19 @@ Voice-controlled lab protocol timer — v1.2.2 controls & TTS-mic fix
   microphone suspended while TTS speaks and resumed the instant the queue
   drains (fixes "TTS on = commands never heard"); TTS idle fires only when
   the whole queue finishes and also on utterance errors. versionCode 6.
+- v1.2.3 (tag `v1.2.3`, release published via CI): mic can no longer get
+  stuck on "Starting microphone…" with TTS enabled — suspension now happens
+  only when the announcement actually starts playing, a recreated recognizer
+  gets a bind delay before startListening, and a 3 s ready-watchdog rebuilds
+  a wedged session; mic start/stop chimes muted (media stream muted while
+  listening, unmuted for the beep/announcements); control button labels
+  never wrap past the margin; voice command list moved behind a compact
+  "?" dialog button; settings delay chips wrap instead of squeezing
+  "Relaxed 2 s" into one letter per line. versionCode 7.
 
 ## In progress
 
-- Nothing; v1.2.2 is shipped and published.
+- Nothing; v1.2.3 is shipped and published.
 
 ## Blocked
 
@@ -46,10 +55,10 @@ Voice-controlled lab protocol timer — v1.2.2 controls & TTS-mic fix
 
 ## Next 3 steps
 
-1. Verify v1.2.2 on a physical device: buttons under the timer must work,
-   with TTS ON commands must be heard in the silence right after each
-   announcement, "wait" must pause, Settings must show version/developer and
-   apply the mic delay choice.
+1. Verify v1.2.3 on a physical device: with TTS ON the banner must show
+   "Listening" (never stuck on "Starting microphone…"), no mic chimes between
+   sessions, all four control button labels on one line, "?" opens the
+   command dialog, and "Relaxed 2 s" renders normally in Settings.
 2. Decide whether to migrate signing out of Git into GitHub Secrets
    (AGENTS.md §3.1 deviation, see Open questions).
 3. Consider per-protocol completion sound choice and more sample protocols.

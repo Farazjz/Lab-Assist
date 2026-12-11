@@ -74,6 +74,8 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var listening by mutableStateOf(false)
         private set
+    var micPaused by mutableStateOf(false)
+        private set
     var micError by mutableStateOf<String?>(null)
         private set
     var alarmRinging by mutableStateOf(false)
@@ -124,12 +126,11 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     private fun announce(text: String, flush: Boolean = true) {
         if (!SettingsStore.ttsEnabled.value) return
         lastAnnounceRisky = CommandParser.echoGateNeeded(text)
-        // Suspend the microphone while the app talks. Without this the
-        // recognizer transcribes the app's own voice session after session
-        // and a command spoken near an announcement is drowned in echo — the
-        // "TTS on, commands never heard" failure mode. Resuming happens in
-        // the TtsEngine idle callback, the instant the app falls silent.
-        voice?.suspendForSpeech()
+        // The microphone is suspended by TtsEngine's onSpeakingStart — the
+        // instant the app's voice ACTUALLY starts — and resumed in its idle
+        // callback. Suspending only when audio really plays keeps the mic
+        // alive (banner included) while the TTS engine initializes, and the
+        // VoiceEngine ready-watchdog repairs any session that still wedges.
         tts?.speak(text, flush)
         ttsGateUntil = System.currentTimeMillis() +
             if (lastAnnounceRisky) TTS_ECHO_GUARD_MS else TTS_SHORT_GUARD_MS
@@ -142,30 +143,39 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         protocol = p
         SettingsStore.init(getApplication())
         if (SettingsStore.ttsEnabled.value) {
-            tts = TtsEngine(getApplication()) {
-                // Fires once the WHOLE announcement queue has drained (or
-                // errored). Hand the microphone back immediately — with the
-                // mic suspended during speech there is no echo to guard
-                // against, so only the short trailing window remains — then
-                // re-arm the echo gate if the announcement was risky.
-                voice?.resumeAfterSpeech()
-                ttsGateUntil = System.currentTimeMillis() +
-                    if (lastAnnounceRisky) TTS_TAIL_GUARD_MS else TTS_SHORT_GUARD_MS
-            }
+            tts = TtsEngine(
+                getApplication(),
+                // Fires the instant the app's voice actually starts playing:
+                // free the mic so it cannot transcribe our own announcements.
+                onSpeakingStart = { voice?.suspendForSpeech() },
+                onIdle = {
+                    // Fires once the WHOLE announcement queue has drained (or
+                    // errored, or its callbacks went stale). Hand the
+                    // microphone back immediately, then re-arm the echo gate
+                    // if the announcement was risky.
+                    voice?.resumeAfterSpeech()
+                    ttsGateUntil = System.currentTimeMillis() +
+                        if (lastAnnounceRisky) TTS_TAIL_GUARD_MS else TTS_SHORT_GUARD_MS
+                }
+            )
         }
-        voice = VoiceEngine(
-            getApplication(),
-            viewModelScope,
-            restartDelayMs = { SettingsStore.micRestartMs.value },
-            onUtterance = { text -> handleUtterance(text) },
-            onHeard = { heardText = it },
-            onListeningChange = { listening = it },
-            onErrorMsg = { micError = it }
-        )
+        voice = buildVoiceEngine()
         voice?.start()
         announce("Starting ${p.name}.", flush = true)
         beginStep(0)
     }
+
+    private fun buildVoiceEngine(): VoiceEngine = VoiceEngine(
+        getApplication(),
+        viewModelScope,
+        restartDelayMs = { SettingsStore.micRestartMs.value },
+        appAudioActive = { tts?.isSpeaking == true || beeper != null || alarmRinging },
+        onUtterance = { text -> handleUtterance(text) },
+        onHeard = { heardText = it },
+        onListeningChange = { listening = it },
+        onSuspendChange = { micPaused = it },
+        onErrorMsg = { micError = it }
+    )
 
     private fun beginStep(i: Int) {
         val p = protocol ?: return
@@ -303,15 +313,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
     fun restartMic() {
         micError = null
         if (voice == null && protocol != null) {
-            voice = VoiceEngine(
-                getApplication(),
-                viewModelScope,
-                restartDelayMs = { SettingsStore.micRestartMs.value },
-                onUtterance = { text -> handleUtterance(text) },
-                onHeard = { heardText = it },
-                onListeningChange = { listening = it },
-                onErrorMsg = { micError = it }
-            )
+            voice = buildVoiceEngine()
         }
         voice?.restart()
     }
@@ -378,6 +380,9 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
      * after it (see AUTO_ADVANCE_MS).
      */
     private fun playBeep() {
+        // The media stream is muted while the recognizer listens (mic chime
+        // suppression) — unmute it first so the beep is actually heard.
+        voice?.unmuteMedia()
         try {
             val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
             tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, BEEP_MS.toInt())
@@ -442,6 +447,7 @@ class RunViewModel(app: Application) : AndroidViewModel(app) {
         stepTotalMs = 0
         heardText = ""
         listening = false
+        micPaused = false
         micError = null
         pendingAdvance = false
         advanceOnResume = false

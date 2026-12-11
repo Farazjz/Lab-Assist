@@ -35,8 +35,8 @@ voice.
 - **Time callouts** — spoken “2 minutes remaining”, “1 minute…”, “30 seconds…”,
   “10 seconds” for steps long enough to need them.
 - **Buttons, no voice needed** — Pause/Resume, Skip, Repeat and Stop sit right
-  below the timer, and the ⋮ menu repeats them; the complete voice command
-  list is written at the bottom of the run screen.
+  below the timer, and the ⋮ menu repeats them; a compact "?" button next to
+  the "Voice commands" line opens the full phrase list in a dialog.
 - **Settings** (top-right gear icon) — spoken-announcement (TTS) on/off toggle,
   dark/light theme toggle, microphone re-listen delay (Fast / Balanced /
   Relaxed), JSON backup/restore, plus app version and developer credit
@@ -56,8 +56,9 @@ voice.
    controls.
 3. **Run** — step title, spoken instructions, giant timer, progress bar and
    step dots, a button row (Pause/Resume · Skip · Repeat · Stop), live
-   microphone banner (“Listening… / Heard: …”), the complete voice command
-   list, and a ⋮ menu as a backup for voice control.
+   microphone banner (“Listening… / Speaking — mic muted / Heard: …”), a "?"
+   button with the complete voice command list, and a ⋮ menu as a backup for
+   voice control.
 
 ## Building
 
@@ -80,8 +81,8 @@ every `v*` tag push or manual dispatch and attaches it to a GitHub Release.
 Just push a tag:
 
 ```bash
-git tag v1.2.2
-git push origin v1.2.2
+git tag v1.2.3
+git push origin v1.2.3
 ```
 
 ## Install on your phone
@@ -114,6 +115,10 @@ required (minSdk 26).
   listening right away; the delay between sessions is user-selectable in
   Settings (Fast 0.4 s / Balanced 0.9 s / Relaxed 2 s), so the periodic
   mic-indicator blink can be tuned manually.
+- **Mic on/off chimes are muted.** The recognizer plays its own start-of-
+  session sound every time it (re)starts; the app mutes the media stream
+  while it listens and unmutes it for the app's own sounds (completion beep,
+  announcements), so the bench is not beeped at every few seconds.
 - **Echo guard & TTS mic mute** — while an announcement is speaking the
   microphone is suspended (the recognizer would otherwise transcribe the
   app's own voice instead of you), and it is handed back the instant the
@@ -121,7 +126,9 @@ required (minSdk 26).
   command-like words, voice commands are still ignored — this prevents the
   app's own voice from ever pausing, resuming or stopping the run by itself.
   Commands you speak while an announcement is playing cannot be heard — say
-  them in the silence afterwards, or tap the buttons.
+  them in the silence afterwards, or tap the buttons. A ready-watchdog also
+  rebuilds the recognizer if a session ever wedges, so the microphone cannot
+  get stuck on "Starting microphone…".
 - **Speech-activity guard** — a recognition result only acts as a command if
   the current listening session actually detected speech. Stale results that
   some recognizers replay when a session restarts are shown as “Heard: …”
@@ -140,7 +147,7 @@ Kotlin, Jetpack Compose (Material 3), AndroidViewModel, SpeechRecognizer,
 TextToSpeech, ToneGenerator completion beep, org.json persistence — no
 third-party dependencies beyond AndroidX, so builds stay fast and reproducible.
 
-Package: `com.farazjz.labassist` · version 1.2.2 · minSdk 26 / targetSdk 34.
+Package: `com.farazjz.labassist` · version 1.2.3 · minSdk 26 / targetSdk 34.
 
 Developer: FarazTech.
 

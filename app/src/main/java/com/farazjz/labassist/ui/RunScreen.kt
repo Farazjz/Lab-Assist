@@ -255,6 +255,8 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
 
             // Manual controls — usable with gloved hands or when the mic
             // cannot hear well. Same actions as the voice commands.
+            // Tight padding + one-line labels: on narrow screens the default
+            // padding wraps "Pause"/"Repeat" mid-word past the margin.
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -262,40 +264,44 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
                 if (vm.phase == RunPhase.PAUSED) {
                     Button(
                         onClick = { vm.resume() },
+                        contentPadding = ControlButtonPadding,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Resume") }
+                    ) { Text("Resume", fontSize = 13.sp, maxLines = 1, softWrap = false) }
                 } else {
                     Button(
                         onClick = { vm.pause() },
                         enabled = vm.phase == RunPhase.RUNNING,
+                        contentPadding = ControlButtonPadding,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Pause") }
+                    ) { Text("Pause", fontSize = 13.sp, maxLines = 1, softWrap = false) }
                 }
                 OutlinedButton(
                     onClick = { vm.next() },
                     enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
+                    contentPadding = ControlButtonPadding,
                     modifier = Modifier.weight(1f)
-                ) { Text("Skip") }
+                ) { Text("Skip", fontSize = 13.sp, maxLines = 1, softWrap = false) }
                 OutlinedButton(
                     onClick = { vm.repeatStep() },
                     enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
+                    contentPadding = ControlButtonPadding,
                     modifier = Modifier.weight(1f)
-                ) { Text("Repeat") }
+                ) { Text("Repeat", fontSize = 13.sp, maxLines = 1, softWrap = false) }
                 OutlinedButton(
                     onClick = { vm.stopRun() },
                     enabled = vm.phase == RunPhase.RUNNING || vm.phase == RunPhase.PAUSED,
-                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    contentPadding = ControlButtonPadding,
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     ),
                     modifier = Modifier.weight(1f)
-                ) { Text("Stop") }
+                ) { Text("Stop", fontSize = 13.sp, maxLines = 1, softWrap = false) }
             }
 
             Spacer(Modifier.height(10.dp))
             MicBanner(vm)
             Spacer(Modifier.height(10.dp))
-            CommandHelp()
+            CommandHelpBar()
         }
 
         if (vm.phase == RunPhase.FINISHED || vm.phase == RunPhase.STOPPED) {
@@ -304,24 +310,59 @@ private fun RunContent(appVm: AppViewModel, protocolId: String, vm: RunViewModel
     }
 }
 
-/** The complete list of phrases the recognizer accepts, per command. */
+/** Compact header — the full phrase list opens in a dialog on demand. */
 @Composable
-private fun CommandHelp() {
-    Column(Modifier.fillMaxWidth()) {
+private fun CommandHelpBar() {
+    var showHelp by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            "Voice commands — say the whole phrase:",
+            "Voice commands — say the whole phrase",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
         )
-        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                .clickable { showHelp = true },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "?",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
+            )
+        }
+    }
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text("Voice commands") },
+            text = { CommandHelpList() },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }) { Text("Got it") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CommandHelpList() {
+    Column {
         CommandHelpLine("Next", "next · next step · next one · next up · skip · skip step · skip this step · skip it · go on · move on")
         CommandHelpLine("Pause", "pause · paused · wait · hold on · hold it · freeze · wait a second · wait a moment")
         CommandHelpLine("Resume", "resume · unpause · continue · carry on · go ahead")
         CommandHelpLine("Repeat", "repeat · repeat step · say again · say that again · what step")
         CommandHelpLine("Time", "time left · time remaining · how long · how much time · how much longer")
         CommandHelpLine("Stop", "stop · stop run · stop protocol · stop timer · stop everything · end run · end protocol · abort")
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             "Fillers and mishearings work too: “okay pause”, “can you pause”, “paws”, “paused”…",
             style = MaterialTheme.typography.labelSmall,
@@ -440,9 +481,10 @@ private fun MicBanner(vm: RunViewModel) {
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val pulse = if (vm.listening && !hasError) pulseAlpha() else 1f
+            val pulse = if (vm.listening && !hasError && !vm.micPaused) pulseAlpha() else 1f
             val dotColor = when {
                 hasError -> MaterialTheme.colorScheme.error
+                vm.micPaused -> AmberWarn
                 vm.listening -> GreenOk.copy(alpha = 0.35f + 0.65f * pulse)
                 else -> OutlineGrey
             }
@@ -456,6 +498,7 @@ private fun MicBanner(vm: RunViewModel) {
             Column(Modifier.weight(1f)) {
                 val status = when {
                     hasError -> (vm.micError ?: "Microphone error") + " — tap to retry"
+                    vm.micPaused -> "Speaking — mic is muted during the announcement"
                     vm.listening -> "Listening — say a command"
                     else -> "Starting microphone…"
                 }
@@ -586,3 +629,6 @@ private fun formatClock(ms: Long): String {
     val s = totalSec % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
+
+/** One-line labels need only a sliver of horizontal padding. */
+private val ControlButtonPadding = PaddingValues(horizontal = 4.dp)

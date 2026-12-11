@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,7 +59,7 @@ import com.farazjz.labassist.BuildConfig
 import com.farazjz.labassist.data.Protocol
 import com.farazjz.labassist.data.SettingsStore
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(appVm: AppViewModel) {
     val context = LocalContext.current
@@ -191,7 +193,13 @@ fun HomeScreen(appVm: AppViewModel) {
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // FlowRow: "Relaxed 2 s" wraps to its own line on narrow
+                    // screens instead of being squeezed into one letter per
+                    // line past the margin.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         MicDelayChip("Fast 0.4 s", 400L, micRestartMs)
                         MicDelayChip("Balanced 0.9 s", 900L, micRestartMs)
                         MicDelayChip("Relaxed 2 s", 2_000L, micRestartMs)
